@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # =============================================================================
-#  Arch Linux automata telepítő  –  BLUELIGHT INSTALLER   (pbalee, v3.28)
+#  Arch Linux automata telepítő  –  BLUELIGHT INSTALLER   (pbalee, v3.29)
 #
 #  Indítás (Arch ISO-ról bootolva, működő hálózattal):
 #
 #     bash <(curl -fsSL https://raw.githubusercontent.com/pbalee/arch-install/main/install.sh)
 # =============================================================================
 set -uo pipefail
-SCRIPT_VERSION="v3.28"
+SCRIPT_VERSION="v3.29"
 SCRIPT_DATE="2026-11-14"
 
 ############################ BEÁLLÍTÁSOK – szabadon átírhatod ###################
@@ -198,6 +198,15 @@ preflight() {
 }
 
 set_console() {
+  # A betűméret a képernyő felbontásához igazodik (a framebuffer méretéből), hogy a felület kitöltse a képernyőt
+  local w
+  w=$(cut -d, -f1 /sys/class/graphics/fb0/virtual_size 2>/dev/null)
+  if [[ $w =~ ^[0-9]+$ ]]; then
+    if   (( w >= 3000 )); then CONSOLE_FONT=ter-132b
+    elif (( w >= 1900 )); then CONSOLE_FONT=ter-128b
+    elif (( w >= 1500 )); then CONSOLE_FONT=ter-124b
+    fi
+  fi
   setfont "$CONSOLE_FONT" 2>/dev/null || setfont lat2-16 2>/dev/null || true
   loadkeys "$KEYMAP" 2>/dev/null || true
 }
@@ -309,12 +318,12 @@ ask_software() {
       samba       "Samba fájlmegosztás (WORKGROUP)"                   on \
       media       "Média: yt-dlp, ffmpeg, GStreamer kodekek, Drawing"  on \
       video       "Videó: Kdenlive, Shotcut, OBS, LosslessCut, Screenkey" on \
-      freecad     "CAD: FreeCAD"                               on \
-      devtools    "Fejlesztés: Godot (+Mono), JDK 17, Android SDK/NDK + adb (exporthoz)" on \
-      ollama      "Ollama (helyi AI; NVIDIA-nál CUDA – nagy letöltés)"  on \
+      freecad     "CAD: FreeCAD"                                      off \
+      devtools    "Fejlesztés: Godot (+Mono), JDK 17, Android SDK/NDK + adb (exporthoz)" off \
+      ollama      "Ollama (helyi AI; NVIDIA-nál CUDA – nagy letöltés)"  off \
       chrome      "Google Chrome böngésző (AUR)"                      off \
       brave       "Brave böngésző (AUR)"                              off \
-      solidcraft  "SolidCraft CAD (GitHub release AppImage)"         on \
+      solidcraft  "SolidCraft CAD (GitHub release AppImage)"         off \
       profile     "XFCE profil visszatöltése GitHubról"               "$on_xfce" \
       wxscreensaver "wxscreensaver (Wayland képernyőkímélő, saját GitHub)" off \
       terep2      "Terep2 (Godot, Linux – Google Drive-ról)" off \
@@ -841,7 +850,7 @@ install_wxscreensaver() {
 godot_android_setup() {
   local h="/home/$I_USER" jdk=/usr/lib/jvm/java-17-openjdk sdk=/opt/android-sdk sm v f ks
   sm=$sdk/cmdline-tools/latest/bin/sdkmanager
-  has devtools || return 0
+  has devtools || has androidsdk || return 0
   say "Godot: Android SDK / Java beállítás"
   printf 'export ANDROID_HOME=%s\nexport ANDROID_SDK_ROOT=%s\n' "$sdk" "$sdk" > /etc/profile.d/android-sdk.sh
   if [[ -x $sm ]]; then
@@ -971,7 +980,7 @@ LIB=/usr/local/lib/bluelight/lib.sh
 [[ -r $LIB ]] || { echo "Hiányzik: $LIB" >&2; exit 1; }
 
 SELECTED=""
-has()  { grep -qwx "$1" <<<"$SELECTED"; }
+has()  { tr " " "\n" <<<"$SELECTED" | grep -qx -- "$1"; }
 say()  { printf '\n\e[1;36m  -> %s\e[0m\n' "$*"; }
 warn() { printf '\e[1;33m  [!] %s\e[0m\n' "$*"; }
 DRY=${BLUELIGHT_DRY:-0}
@@ -981,7 +990,7 @@ I_USER=${SUDO_USER:-${USER:-root}}
 source "$LIB"
 
 # Elemek (a megjelenítés sorrendje)
-IDS=(libreoffice gaming vbox chrome brave rustdesk media video freecad solidcraft devtools ollama flatpak wxscreensaver terep2)
+IDS=(libreoffice gaming vbox chrome brave rustdesk media video freecad solidcraft godot androidsdk ollama flatpak wxscreensaver terep2)
 
 # def <id>  ->  LABEL, PAC (pacman), AUR (AUR), CHECK (csomagnév vagy /útvonal), POST (telepítés után), UNPOST (eltávolítás előtt)
 def() {
@@ -1006,10 +1015,12 @@ def() {
     freecad) LABEL="CAD: FreeCAD"; PAC=(freecad); CHECK=freecad ;;
     solidcraft) LABEL="SolidCraft CAD (GitHub AppImage)"
       PAC=(fuse2 fuse3); CHECK=/opt/solidcraft/solidcraft.AppImage; POST=install_solidcraft; UNPOST=unpost_solidcraft ;;
-    devtools) LABEL="Fejlesztés: Godot (+Mono), JDK 17, Android SDK/NDK + adb"
-      PAC=(godot godot-mono jdk17-openjdk android-tools)
+    godot) LABEL="Godot (standard + Mono)"
+      PAC=(godot godot-mono); CHECK=godot ;;
+    androidsdk) LABEL="Android SDK/NDK + Java 17 + adb (Godot exporthoz, kész beállítással)"
+      PAC=(jdk17-openjdk android-tools)
       AUR=(android-sdk android-sdk-platform-tools android-sdk-build-tools android-sdk-cmdline-tools-latest)
-      CHECK=godot; POST=godot_android_setup; UNPOST=unpost_devtools ;;
+      CHECK=android-sdk; POST=godot_android_setup; UNPOST=unpost_devtools ;;
     ollama) LABEL="Ollama (helyi AI; NVIDIA-nál CUDA – nagy letöltés)"
       PAC=(ollama); pacman -Q nvidia-utils >/dev/null 2>&1 && PAC+=(ollama-cuda); CHECK=ollama ;;
     flatpak) LABEL="Flatpak + Flathub"; PAC=(flatpak); CHECK=flatpak; POST=post_flatpak ;;
@@ -1060,7 +1071,7 @@ apply() {
       run pacman -Rns --noconfirm "${rem[@]}" 2>/dev/null || {
         for p in "${rem[@]}"; do run pacman -Rns --noconfirm "$p" >/dev/null 2>&1 || warn "Nem távolítható el (más csomag igényli): $p"; done; }
     fi
-    [[ $id == devtools ]] && run rm -rf /opt/android-sdk
+    [[ $id == androidsdk ]] && run rm -rf /opt/android-sdk
   done
   say "Kész."
 }
@@ -2382,6 +2393,7 @@ main() {
   banner
   read -r _
   preflight
+  set_console   # a terminus-font ekkor már biztosan fent van
   ask_basics
   ask_software
   ask_disk
