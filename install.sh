@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # =============================================================================
-#  Arch Linux automata telepítő  –  BLUELIGHT INSTALLER   (pbalee, v3.27)
+#  Arch Linux automata telepítő  –  BLUELIGHT INSTALLER   (pbalee, v3.28)
 #
 #  Indítás (Arch ISO-ról bootolva, működő hálózattal):
 #
 #     bash <(curl -fsSL https://raw.githubusercontent.com/pbalee/arch-install/main/install.sh)
 # =============================================================================
 set -uo pipefail
-SCRIPT_VERSION="v3.27"
+SCRIPT_VERSION="v3.28"
 SCRIPT_DATE="2026-11-14"
 
 ############################ BEÁLLÍTÁSOK – szabadon átírhatod ###################
@@ -42,10 +42,31 @@ RST=$'\e[0m'; RED=$'\e[1;31m'; GRN=$'\e[1;32m'; YEL=$'\e[1;33m'
 BLU=$'\e[1;34m'; CYN=$'\e[1;36m'; WHT=$'\e[1;37m'
 
 step() { printf '\n%s==>%s %s%s%s\n' "$BLU" "$RST" "$CYN" "$*" "$RST"; }
+
+# ---- Folyamatjelző: felső (zöld) címsor + alsó (zöld/kék) százalékos sáv, a kettő között görgetődik a napló ----
+PROG_ON=0
+pbar() {   # pbar <százalék> <felirat>
+  (( PROG_ON )) || return 0
+  local p=$1 lab=${2:-} w f
+  (( p > 100 )) && p=100
+  w=$(( PROG_COLS - 9 )); f=$(( w * p / 100 ))
+  printf '\e7\e[%d;1H\e[0;97;44m %3d%% \e[0m\e[42m%*s\e[44m%*s\e[0m\e[%d;8H\e[1;97m%s\e[0m\e8' \
+    "$PROG_ROWS" "$p" "$f" "" "$(( w - f ))" "" "$PROG_ROWS" "${lab:0:$(( w - 2 ))}" 2>/dev/null
+}
+prog_init() {
+  [[ -t 1 ]] || return 0
+  PROG_ROWS=$(tput lines 2>/dev/null || echo 25); PROG_COLS=$(tput cols 2>/dev/null || echo 80)
+  (( PROG_ROWS >= 12 )) || return 0
+  PROG_ON=1
+  printf '\e[0m\e[2J\e[1;1H\e[42;30m%-*s\e[0m' "$PROG_COLS" "  ARCH LINUX TELEPÍTŐ  ::  BLUELIGHT SYSTEM  ($SCRIPT_VERSION)"
+  printf '\e[2;%dr\e[2;1H' "$(( PROG_ROWS - 1 ))"
+  pbar 0 "Indítás..."
+}
+prog_end() { (( PROG_ON )) && printf '\e[r\e[0m\e[2J\e[1;1H'; PROG_ON=0; }
 ok()   { printf '%s [OK]%s %s\n' "$GRN" "$RST" "$*"; }
 WARN_FILE="/tmp/arch-install-warnings.txt"
 warn() { printf '%s [!]%s %s\n' "$YEL" "$RST" "$*" >&2; printf '%s\n' "$*" >> "$WARN_FILE"; }
-die()  { printf '\n%s [HIBA]%s %s\n' "$RED" "$RST" "$*" >&2; exit 1; }
+die()  { prog_end 2>/dev/null; printf '\n%s [HIBA]%s %s\n' "$RED" "$RST" "$*" >&2; exit 1; }
 must() { "$@" || die "Sikertelen parancs: $*  (napló: $LOG_FILE)"; }
 # Parancs futtatása pty-n keresztül: marad a szín / ILoveCandy, közben naplózódik.
 run_logged() { script -qefa -c "$(printf '%q ' "$@")" "$LOG_FILE"; }
@@ -278,9 +299,9 @@ ask_software() {
   EXTRAS=$(d --separate-output --title "Extra csomagok és szolgáltatások" \
       --checklist "Szóköz = kijelölés, Enter = tovább" 0 0 0 \
       office      "LibreOffice (magyar nyelvi csomagokkal)"           on \
-      gaming      "Játék: Steam, Lutris, Wine, GameMode, DOSBox, ProtonUp-Qt" on \
+      gaming      "Játék: Steam, Lutris, Wine, GameMode, ProtonUp-Qt" on \
       vbox        "VirtualBox (host + dkms)"                          on \
-      aur         "AUR: yay + Google Chrome"                          on \
+      aur         "AUR segéd: yay"                                    on \
       rustdesk    "RustDesk távoli asztal (AUR) + szolgáltatás"       on \
       glava       "GLava hangvizualizáló (AUR; XFCE-nél + ksuperkey)"  on \
       screensaver "XScreenSaver GL Matrix, energiagazd. KI (XFCE)" "$on_xfce" \
@@ -288,10 +309,11 @@ ask_software() {
       samba       "Samba fájlmegosztás (WORKGROUP)"                   on \
       media       "Média: yt-dlp, ffmpeg, GStreamer kodekek, Drawing"  on \
       video       "Videó: Kdenlive, Shotcut, OBS, LosslessCut, Screenkey" on \
-      freecad     "CAD: FreeCAD + QCAD"                               on \
+      freecad     "CAD: FreeCAD"                               on \
       devtools    "Fejlesztés: Godot (+Mono), JDK 17, Android SDK/NDK + adb (exporthoz)" on \
       ollama      "Ollama (helyi AI; NVIDIA-nál CUDA – nagy letöltés)"  on \
-      brave       "Brave böngésző (AUR)"                              on \
+      chrome      "Google Chrome böngésző (AUR)"                      off \
+      brave       "Brave böngésző (AUR)"                              off \
       solidcraft  "SolidCraft CAD (GitHub release AppImage)"         on \
       profile     "XFCE profil visszatöltése GitHubról"               "$on_xfce" \
       wxscreensaver "wxscreensaver (Wayland képernyőkímélő, saját GitHub)" off \
@@ -614,7 +636,7 @@ build_package_list() {
         bash-completion man-db man-pages pacman-contrib reflector
         htop glances duf inxi lsb-release mc unzip unrar 7zip
         udisks2 gvfs gvfs-afc gvfs-dnssd gvfs-gphoto2 gvfs-mtp gvfs-nfs gvfs-smb gvfs-wsdd
-        gnome-disk-utility bluez bluez-utils yad
+        gnome-disk-utility bluez bluez-utils yad dialog
         pipewire pipewire-alsa pipewire-pulse pipewire-jack wireplumber gst-plugin-pipewire pavucontrol
         noto-fonts noto-fonts-emoji ttf-dejavu ttf-liberation
         firefox firefox-i18n-hu keepassxc qbittorrent audacious okular fastfetch accountsservice
@@ -645,7 +667,7 @@ build_package_list() {
                   gnome-color-manager gnome-connections gnome-console gnome-contacts gnome-control-center
                   gnome-font-viewer gnome-keyring gnome-logs gnome-maps gnome-menus gnome-music
                   gnome-remote-desktop gnome-session gnome-settings-daemon gnome-shell gnome-software
-                  gnome-system-monitor gnome-text-editor gnome-tour gnome-user-docs gnome-user-share gnome-weather
+                  gnome-system-monitor gnome-text-editor gnome-user-docs gnome-user-share gnome-weather
                   grilo-plugins gvfs-goa gvfs-onedrive xdg-desktop-portal-gnome xdg-user-dirs-gtk) ;;
     kde)   PKGS+=(xorg-server plasma-meta sddm konsole dolphin kate ark kvantum git) ;;
   esac
@@ -660,9 +682,9 @@ build_package_list() {
   # ---- Választható csoportok ----
   has office  && PKGS+=(libreoffice-fresh libreoffice-fresh-hu)
   has gaming  && PKGS+=(steam lutris gamemode lib32-gamemode gamescope mangohud wine wine-gecko wine-mono
-                        lib32-freetype2 lib32-gnutls lib32-libglvnd lib32-vulkan-icd-loader dosbox)
+                        lib32-freetype2 lib32-gnutls lib32-libglvnd lib32-vulkan-icd-loader)
   has vbox    && PKGS+=(virtualbox virtualbox-host-dkms)
-  has freecad && PKGS+=(freecad qcad)
+  has freecad && PKGS+=(freecad)
   has solidcraft && PKGS+=(fuse2 fuse3)
   has flatpak && PKGS+=(flatpak)
   has samba   && PKGS+=(samba)
@@ -941,7 +963,7 @@ BLLIB
   cat > /mnt/usr/local/bin/bluelight-apps <<'BLAPPS'
 #!/usr/bin/env bash
 # bluelight-apps – alkalmazások utólagos telepítése és eltávolítása pipálós listával
-#   bluelight-apps                grafikus (yad) vagy terminálos (dialog) lista
+#   bluelight-apps                terminálos (dialog) pipálós lista; magától kér sudo jelszót
 #   bluelight-apps --list         az elemek és állapotuk kiírása
 #   bluelight-apps --apply --user NÉV --install "id id" --remove "id id"   (root; ezt hívja a program)
 set -u
@@ -967,9 +989,9 @@ def() {
   case $1 in
     libreoffice) LABEL="LibreOffice (magyar nyelvi csomagokkal)"
       PAC=(libreoffice-fresh libreoffice-fresh-hu); CHECK=libreoffice-fresh ;;
-    gaming) LABEL="Játék: Steam, Lutris, Wine, GameMode, DOSBox, ProtonUp-Qt"
+    gaming) LABEL="Játék: Steam, Lutris, Wine, GameMode, ProtonUp-Qt"
       PAC=(steam lutris gamemode lib32-gamemode gamescope mangohud wine wine-gecko wine-mono
-           lib32-freetype2 lib32-gnutls lib32-libglvnd lib32-vulkan-icd-loader dosbox)
+           lib32-freetype2 lib32-gnutls lib32-libglvnd lib32-vulkan-icd-loader)
       AUR=(python-inputs python-steam protonup-qt); CHECK=steam ;;
     vbox) LABEL="VirtualBox (host + dkms)"
       PAC=(linux-headers virtualbox virtualbox-host-dkms); CHECK=virtualbox; POST=post_vbox ;;
@@ -981,7 +1003,7 @@ def() {
       PAC=(yt-dlp ffmpeg gst-libav gst-plugins-bad gst-plugins-ugly gst-thumbnailers drawing); CHECK=drawing ;;
     video) LABEL="Videó: Kdenlive, Shotcut, OBS, LosslessCut, Screenkey"
       PAC=(kdenlive shotcut obs-studio screenkey); AUR=(losslesscut-bin); CHECK=kdenlive ;;
-    freecad) LABEL="CAD: FreeCAD + QCAD"; PAC=(freecad qcad); CHECK=freecad ;;
+    freecad) LABEL="CAD: FreeCAD"; PAC=(freecad); CHECK=freecad ;;
     solidcraft) LABEL="SolidCraft CAD (GitHub AppImage)"
       PAC=(fuse2 fuse3); CHECK=/opt/solidcraft/solidcraft.AppImage; POST=install_solidcraft; UNPOST=unpost_solidcraft ;;
     devtools) LABEL="Fejlesztés: Godot (+Mono), JDK 17, Android SDK/NDK + adb"
@@ -1045,56 +1067,38 @@ apply() {
 
 # ---------- felhasználói felület ----------
 ui_checklist() {   # stdout: kijelölt azonosítók; a kilépési kód nem 0, ha mégse
-  local id rows=() out rc
-  if [[ -n ${DISPLAY:-}${WAYLAND_DISPLAY:-} ]] && command -v yad >/dev/null; then
-    for id in "${IDS[@]}"; do
-      def "$id"
-      is_installed "$id" && rows+=(TRUE "$id" "$LABEL") || rows+=(FALSE "$id" "$LABEL")
-    done
-    out=$(yad --title="Bluelight alkalmazások" --width=640 --height=560 --center \
-          --text="Pipáld be, amit telepítenél, és vedd ki a pipát, amit eltávolítanál." \
-          --list --checklist --column=" " --column="ID" --column="Alkalmazás" \
-          --hide-column=2 --separator='|' \
-          --button="Mégse:1" --button="Alkalmaz:0" "${rows[@]}"); rc=$?
-    mkdir -p "$HOME/.cache"; printf 'yad rc=%s\n%s\n' "$rc" "$out" > "$HOME/.cache/bluelight-apps.log"
-    (( rc == 0 )) || return 1
-    awk -F'|' '$1=="TRUE"{print $2}' <<<"$out" | tr '\n' ' '
-  else
-    for id in "${IDS[@]}"; do
-      def "$id"
-      is_installed "$id" && rows+=("$id" "$LABEL" on) || rows+=("$id" "$LABEL" off)
-    done
-    out=$(dialog --stdout --separate-output --title "Bluelight alkalmazások" \
-          --checklist "Szóköz = kijelölés (telepítés / eltávolítás), Enter = alkalmaz" 0 0 0 "${rows[@]}") || return 1
-    tr '\n' ' ' <<<"$out"
-  fi
+  local id rows=() out
+  for id in "${IDS[@]}"; do
+    def "$id"
+    if is_installed "$id"; then rows+=("$id" "$LABEL" on); else rows+=("$id" "$LABEL" off); fi
+  done
+  out=$(dialog --stdout --separate-output --title "Bluelight alkalmazások" \
+        --checklist "Szóköz = kijelölés (pipa: telepítve lesz, pipa nélkül: eltávolítjuk), Enter = alkalmaz" 0 0 0 "${rows[@]}") || return 1
+  tr '\n' ' ' <<<"$out"
 }
 
 main_ui() {
-  local sel id want_inst=() want_rem=() msg
+  local sel id want_inst=() want_rem=() msg LOGF="$HOME/.cache/bluelight-apps.log"
+  mkdir -p "$HOME/.cache"; : > "$LOGF"
   sel=$(ui_checklist) || exit 0
+  printf 'kijelölve: %s\n' "$sel" >> "$LOGF"
   for id in "${IDS[@]}"; do
-    if grep -qw "$id" <<<"$sel"; then is_installed "$id" || want_inst+=("$id")
+    if grep -qw -- "$id" <<<"$sel"; then is_installed "$id" || want_inst+=("$id")
     else is_installed "$id" && want_rem+=("$id"); fi
   done
   if (( ! ${#want_inst[@]} && ! ${#want_rem[@]} )); then
-    msg="Nincs változtatás."
-    if command -v yad >/dev/null && [[ -n ${DISPLAY:-}${WAYLAND_DISPLAY:-} ]]; then yad --info --text="$msg" --button=OK:0; else echo "$msg"; fi
-    exit 0
+    echo "Nincs változtatás."; read -rp "Enter a kilépéshez..." _; exit 0
   fi
   msg="Telepítés: ${want_inst[*]:-—}\nEltávolítás: ${want_rem[*]:-—}\n\nFolytassuk?"
-  if [[ -n ${DISPLAY:-}${WAYLAND_DISPLAY:-} ]] && command -v yad >/dev/null; then
-    yad --question --title="Megerősítés" --text="$msg" --button="Mégse:1" --button="Igen:0" || exit 0
-    # a folyamat kimenete egy görgethető ablakban
-    pkexec /usr/local/bin/bluelight-apps --apply --user "$USER" --install "${want_inst[*]}" --remove "${want_rem[*]}" 2>&1 \
-      | sed 's/\x1b\[[0-9;]*m//g' \
-      | yad --text-info --tail --title="Bluelight alkalmazások – folyamatban" --width=760 --height=480 --button="Bezár:0"
-  else
-    dialog --yesno "$(printf "$msg")" 12 60 || exit 0
-    clear
-    sudo /usr/local/bin/bluelight-apps --apply --user "$USER" --install "${want_inst[*]}" --remove "${want_rem[*]}"
-    read -rp "Enter a kilépéshez..." _
-  fi
+  dialog --yesno "$(printf "$msg")" 12 60 || exit 0
+  clear
+  printf 'telepítés: %s | eltávolítás: %s\n' "${want_inst[*]}" "${want_rem[*]}" >> "$LOGF"
+  local runner=()
+  (( EUID == 0 )) || runner=(sudo)
+  "${runner[@]}" /usr/local/bin/bluelight-apps --apply --user "${SUDO_USER:-$USER}" \
+      --install "${want_inst[*]}" --remove "${want_rem[*]}" 2>&1 | tee -a "$LOGF"
+  echo; echo "Kész. (Napló: $LOGF)"
+  read -rp "Enter a kilépéshez..." _
 }
 
 case ${1:-} in
@@ -1119,6 +1123,7 @@ Type=Application
 Name=Bluelight alkalmazások
 Comment=Alkalmazások telepítése és eltávolítása (pipálós lista)
 Exec=bluelight-apps
+Terminal=true
 Icon=system-software-install
 Categories=System;Settings;PackageManager;
 BLDESK
@@ -1136,7 +1141,20 @@ case ${I_DARK:-none} in
   *)       GTK_THEME="";            WM_THEME="";            KV_THEME="" ;;
 esac
 ICON_THEME=Papirus-Dark
-say()  { printf '\n\e[1;36m  -> %s\e[0m\n' "$*"; }
+pbar() {
+  [[ -n ${PROG_ROWS:-} ]] || return 0
+  local p=$1 lab=${2:-} w f
+  (( p > 100 )) && p=100
+  w=$(( PROG_COLS - 9 )); f=$(( w * p / 100 ))
+  printf '\e7\e[%d;1H\e[0;97;44m %3d%% \e[0m\e[42m%*s\e[44m%*s\e[0m\e[%d;8H\e[1;97m%s\e[0m\e8' \
+    "$PROG_ROWS" "$p" "$f" "" "$(( w - f ))" "" "$PROG_ROWS" "${lab:0:$(( w - 2 ))}" 2>/dev/null
+}
+prog_tick() {
+  [[ -n ${PROG_ROWS:-} ]] || return 0
+  local n; n=$(( $(cat /tmp/.pn 2>/dev/null || echo 0) + 1 )); echo "$n" > /tmp/.pn
+  pbar $(( PROG_BASE + PROG_RANGE * n / (n + PROG_K) )) "$1"
+}
+say()  { printf '\n\e[1;36m  -> %s\e[0m\n' "$*"; prog_tick "$*"; }
 warn() { printf '\e[1;33m  [!] %s\e[0m\n' "$*"; printf '%s\n' "$*" >> /var/log/arch-install-warnings.txt; }
 export I_USER
 source /usr/local/lib/bluelight/lib.sh
@@ -1425,7 +1443,8 @@ EOF
 aur_build() {
   local pkgs=()
   pkgs+=(blueberry)
-  has aur      && pkgs+=(yay-bin google-chrome)
+  has aur      && pkgs+=(yay-bin)
+  has chrome   && pkgs+=(google-chrome)
   has rustdesk && pkgs+=(rustdesk-bin)
   has glava    && pkgs+=(glava)
   has glava && [[ $I_DE == xfce ]] && pkgs+=(ksuperkey)
@@ -1442,6 +1461,20 @@ aur_build() {
     systemctl enable rustdesk || warn "A rustdesk szolgáltatás engedélyezése nem sikerült."
   fi
 }
+
+# Felesleges alkalmazások: gnome-tour (Bemutató), GTK Icon Browser (gtk3/gtk4-demos). Ami más csomag függősége, marad, de eltűnik a menüből.
+remove_unneeded() {
+  local p f
+  for p in gnome-tour gtk3-demos gtk4-demos; do
+    pacman -Qq "$p" >/dev/null 2>&1 && { pacman -Rns --noconfirm "$p" >/dev/null 2>&1 || warn_quiet "$p más csomag függősége, megtartva (elrejtve)"; }
+  done
+  mkdir -p /usr/local/share/applications
+  for f in org.gtk.IconBrowser3 org.gtk.IconBrowser4 org.gnome.Tour; do
+    [[ -e /usr/share/applications/$f.desktop ]] || continue
+    printf '[Desktop Entry]\nType=Application\nName=%s\nNoDisplay=true\n' "$f" > "/usr/local/share/applications/$f.desktop"
+  done
+}
+warn_quiet() { printf '%s\n' "$*" >> /var/log/arch-install.extra.log; }
 
 # GNOME külső: Win12X-Fantasy (Dark, Compact) GTK/shell-téma, Reversal ikonok, Oxanium + JetBrains Mono betűk
 install_gnome_look() {
@@ -2270,6 +2303,7 @@ phase2() {
   [[ $I_DE == gnome ]] && install_gnome_look
   [[ $I_DE == kde   ]] && install_kde_look
   [[ $I_DE == gnome ]] && gnome_setup "$pic_dir"
+  remove_unneeded
   [[ $I_DE == xfce ]] && xfce_user_setup "$pic_dir"
   [[ $I_DE != none ]] && glava_setup
   audacious_skin
@@ -2282,6 +2316,7 @@ phase2() {
   fix_home_owner
 }
 
+rm -f /tmp/.pn
 case "${1:-}" in
   phase1) phase1 ;;
   phase2) phase2 ;;
@@ -2293,14 +2328,16 @@ CHROOT
 configure_system() {
   write_chroot_script
   step "Chroot fázis 1"
+  pbar 46 "Chroot fázis 1: alapbeállítások, GRUB"
   must mkdir -p /mnt/udev-host
   mount --bind /run/udev /mnt/udev-host 2>/dev/null || true
-  run_logged arch-chroot /mnt /root/chroot-setup.sh phase1 || P1_FAIL=1
+  run_logged env PROG_BASE=46 PROG_RANGE=14 PROG_K=6 PROG_ROWS=${PROG_ROWS:-} PROG_COLS=${PROG_COLS:-} arch-chroot /mnt /root/chroot-setup.sh phase1 || P1_FAIL=1
   umount /mnt/udev-host 2>/dev/null || true
   rmdir /mnt/udev-host 2>/dev/null || true
 
   if [[ ${P1_FAIL:-0} == 1 ]]; then
     warn "A fázis 1 hibával állt le (lásd fent / $LOG_FILE) – GRUB vagy alapbeállítás hiányos lehet."
+    prog_end
     yn "Hiba" "A rendszerkonfiguráció hibát jelzett.\n\nMégis folytassam (felhasználó, jelszó, AUR)?" || { cp "$LOG_FILE" /mnt/var/log/arch-install.log 2>/dev/null; die "Megszakítva. Napló: $LOG_FILE"; }
   fi
 
@@ -2309,7 +2346,8 @@ configure_system() {
   printf '%s:%s\n' "$USERNAME_" "$USERPW" | arch-chroot /mnt chpasswd
 
   step "Chroot fázis 2 (AUR, profilok, Képek)"
-  run_logged arch-chroot /mnt /root/chroot-setup.sh phase2 || warn "A fázis 2 figyelmeztetéssel zárult (AUR/profil), lásd $LOG_FILE"
+  pbar 62 "Chroot fázis 2: AUR, témák, profilok"
+  run_logged env PROG_BASE=62 PROG_RANGE=36 PROG_K=16 PROG_ROWS=${PROG_ROWS:-} PROG_COLS=${PROG_COLS:-} arch-chroot /mnt /root/chroot-setup.sh phase2 || warn "A fázis 2 figyelmeztetéssel zárult (AUR/profil), lásd $LOG_FILE"
 
   rm -f /mnt/root/install.env /mnt/root/chroot-setup.sh
   cp "$LOG_FILE" /mnt/var/log/arch-install.log 2>/dev/null || true
@@ -2320,6 +2358,7 @@ configure_system() {
 finish() {
   local el=$(( SECONDS - ${INSTALL_START:-$SECONDS} )) dur
   dur=$(printf '%d perc %02d mp' $(( el / 60 )) $(( el % 60 )))
+  prog_end
   printf 'A telepítés időtartama: %s\n' "$dur" >> "$LOG_FILE"
   printf 'A telepítés időtartama: %s\n' "$dur" >> /mnt/var/log/arch-install.log 2>/dev/null
   if [[ -s /mnt/var/log/arch-install-warnings.txt ]]; then
@@ -2348,9 +2387,14 @@ main() {
   ask_disk
   confirm_all
   INSTALL_START=$SECONDS   # az utolsó megerősítés (Enter) pillanata
+  prog_init
+  pbar 2 "Lemezek előkészítése"
   prepare_disks
+  pbar 8 "Alaprendszer telepítése (pacstrap)"
   install_base
+  pbar 45 "Rendszerbeállítás"
   configure_system
+  pbar 100 "Kész"
   finish
 }
 main "$@"
