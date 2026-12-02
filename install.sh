@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # =============================================================================
-#  Arch Linux automata telepítő  –  BLUELIGHT INSTALLER   (pbalee, v3.29)
+#  Arch Linux automata telepítő  –  BLUELIGHT INSTALLER   (pbalee, v3.30)
 #
 #  Indítás (Arch ISO-ról bootolva, működő hálózattal):
 #
 #     bash <(curl -fsSL https://raw.githubusercontent.com/pbalee/arch-install/main/install.sh)
 # =============================================================================
 set -uo pipefail
-SCRIPT_VERSION="v3.29"
+SCRIPT_VERSION="v3.30"
 SCRIPT_DATE="2026-11-14"
 
 ############################ BEÁLLÍTÁSOK – szabadon átírhatod ###################
@@ -294,6 +294,14 @@ ask_software() {
       blackice    "Blackice (a saját GitHub-repódból)" \
       hyperfluent "HyperFluent - Arch változat (Coopydood, GPL-3.0)" \
       none        "Nincs téma (alap GRUB)") || cancel
+
+  KDELOOK=endless
+  if [[ $DE == kde ]]; then
+    KDELOOK=$(menu "KDE kinézet" "Milyen kinézetet kapjon a KDE Plasma?" \
+        endless "Endless    - Windows 11-szerű téma (alapértelmezett)" \
+        eos     "EndeavourOS-stílus - sötét Darkly stílus, YAMIS ikonok, Qogir kurzor, felső sáv + lebegő dokk, fish + fastfetch" \
+        none    "Alap Plasma (Breeze)") || cancel
+  fi
 
   DARKTHEME=none
   if [[ $DE == xfce ]]; then
@@ -678,7 +686,8 @@ build_package_list() {
                   gnome-remote-desktop gnome-session gnome-settings-daemon gnome-shell gnome-software
                   gnome-system-monitor gnome-text-editor gnome-user-docs gnome-user-share gnome-weather
                   grilo-plugins gvfs-goa gvfs-onedrive xdg-desktop-portal-gnome xdg-user-dirs-gtk) ;;
-    kde)   PKGS+=(xorg-server plasma-meta sddm konsole dolphin kate ark kvantum git) ;;
+    kde)   PKGS+=(xorg-server plasma-meta sddm konsole dolphin kate ark kvantum git)
+           [[ $KDELOOK == eos ]] && PKGS+=(fish fastfetch ttf-liberation) ;;
   esac
 
   case $GPU in
@@ -775,6 +784,7 @@ write_chroot_script() {
     printf 'I_MIRRORS=%q\n' "$MIRROR_COUNTRIES"
     printf 'I_GRUBTHEME=%q\n' "$GRUBTHEME"
     printf 'I_DARK=%q\n' "$DARKTHEME"
+    printf 'I_KDELOOK=%q\n' "$KDELOOK"
     printf 'I_AUD_SKIN=%q\n' "$AUDACIOUS_SKIN"
     printf 'I_SC_URL=%q\n' "$SOLIDCRAFT_URL"
     printf 'I_GH_USER=%q\n' "$GH_USER"
@@ -1456,6 +1466,7 @@ aur_build() {
   pkgs+=(blueberry)
   has aur      && pkgs+=(yay-bin)
   has chrome   && pkgs+=(google-chrome)
+  [[ $I_DE == kde && ${I_KDELOOK:-} == eos ]] && pkgs+=(yamis-icon-theme-git qogir-cursor-theme-git darkly-bin)
   has rustdesk && pkgs+=(rustdesk-bin)
   has glava    && pkgs+=(glava)
   has glava && [[ $I_DE == xfce ]] && pkgs+=(ksuperkey)
@@ -1513,6 +1524,7 @@ install_gnome_look() {
 
 # KDE külső: Endless (Windows11-Endless) globális téma + Win11 ikonok + Afterglow kurzor + SDDM-téma
 install_kde_look() {
+  case ${I_KDELOOK:-endless} in eos) install_kde_eos; return 0 ;; none) return 0 ;; esac
   local tmp h="/home/$I_USER" f g k v line mark="/home/$I_USER/.config/.bluelight-endless"
   tmp=$(mktemp -d)
   say "KDE: Endless téma"
@@ -1545,6 +1557,71 @@ install_kde_look() {
     : > "$mark"; chown "$I_USER:$I_USER" "$mark" "$h/.config/Kvantum" "$h/.config/Kvantum/kvantum.kvconfig" 2>/dev/null
   fi
   rm -rf "$tmp"
+}
+
+# KDE: EndeavourOS-stílusú kinézet (sötét Darkly stílus, YAMIS ikonok, Qogir kurzor, felső sáv + alsó lebegő dokk, fish + fastfetch)
+install_kde_eos() {
+  local h="/home/$I_USER" mark="/home/$I_USER/.config/.bluelight-eos" icon cur sty wall=/usr/share/backgrounds/eos-wallpaper.jpg
+  say "KDE: EndeavourOS-stílusú kinézet"
+  [[ $I_HOME_NEW == 1 || ! -e $mark ]] || return 0
+  icon=$(ls /usr/share/icons 2>/dev/null | grep -i '^yamis' | head -1)
+  cur=$(ls /usr/share/icons 2>/dev/null | grep -iE '^qogir.*dark' | head -1)
+  sty=""; ls /usr/lib/qt6/plugins/styles 2>/dev/null | grep -qi darkly && sty=Darkly
+  [[ -n $icon ]] || warn "A YAMIS ikontéma nem települt, marad az alap ikonkészlet."
+  [[ -n $cur  ]] || warn "A Qogir kurzortéma nem települt, marad az alap kurzor."
+  [[ -n $sty  ]] || warn "A Darkly stílus nem települt, marad a Breeze."
+  kw() { runuser -l "$I_USER" -c "kwriteconfig6 --file '$1' --group '$2' --key '$3' '$4'" 2>/dev/null; }
+  kw kdeglobals KDE LookAndFeelPackage org.kde.breezedark.desktop
+  kw kdeglobals General ColorScheme BreezeDark
+  [[ -n $sty  ]] && kw kdeglobals KDE widgetStyle "$sty"
+  [[ -n $icon ]] && kw kdeglobals Icons Theme "$icon"
+  [[ -n $cur  ]] && { kw kcminputrc Mouse cursorTheme "$cur"; kw kcminputrc Mouse cursorSize 24; }
+  kw kdeglobals General font "Liberation Sans,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
+  kw kdeglobals General menuFont "Liberation Sans,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
+  kw kdeglobals General toolBarFont "Liberation Sans,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
+  # háttérkép: a saját repóból (assets/eos-wallpaper.jpg), ha fel van töltve
+  mkdir -p /usr/share/backgrounds
+  curl -fsSL --max-time 60 -o "$wall" https://raw.githubusercontent.com/pbalee/arch-install/main/assets/eos-wallpaper.jpg 2>/dev/null || rm -f "$wall"
+  # fish + fastfetch
+  if command -v fish >/dev/null; then
+    chsh -s /usr/bin/fish "$I_USER" 2>/dev/null
+    mkdir -p "$h/.config/fish"
+    printf 'if status is-interactive\n    set -g fish_greeting\n    fastfetch\nend\n' > "$h/.config/fish/config.fish"
+    chown -R "$I_USER:$I_USER" "$h/.config/fish"
+  fi
+  # a panelek (felső sáv + lebegő dokk) az első bejelentkezéskor készülnek el, mert ehhez futó Plasma kell
+  cat > /usr/local/bin/bluelight-kde-layout <<'EOSH'
+#!/usr/bin/env bash
+LOG="$HOME/.cache/bluelight-kde-layout.log"; mkdir -p "$HOME/.cache"
+JS='
+panels().forEach(function(p){ p.remove(); });
+var top = new Panel(); top.location = "top"; top.height = 30; top.floating = true;
+top.addWidget("org.kde.plasma.kickoff");
+top.addWidget("org.kde.plasma.panelspacer");
+top.addWidget("org.kde.plasma.digitalclock");
+top.addWidget("org.kde.plasma.weather");
+top.addWidget("org.kde.plasma.panelspacer");
+top.addWidget("org.kde.plasma.systemtray");
+var dock = new Panel(); dock.location = "bottom"; dock.height = 58; dock.floating = true; dock.alignment = "center"; dock.lengthMode = "fit";
+var t = dock.addWidget("org.kde.plasma.icontasks");
+t.currentConfigGroup = ["General"];
+t.writeConfig("launchers", ["applications:org.kde.dolphin.desktop","applications:org.kde.konsole.desktop","applications:org.kde.kate.desktop","applications:firefox.desktop","applications:steam.desktop","applications:systemsettings.desktop"]);
+'
+for i in $(seq 1 40); do
+  qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript 'print(1)' >/dev/null 2>&1 && break
+  sleep 3
+done
+sleep 4
+{ echo "== $(date)"; qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$JS"; echo "rc=$?"; } >> "$LOG" 2>&1
+W=/usr/share/backgrounds/eos-wallpaper.jpg
+[[ -r $W ]] && plasma-apply-wallpaperimage "$W" >> "$LOG" 2>&1
+rm -f "$HOME/.config/autostart/bluelight-kde-layout.desktop"
+EOSH
+  chmod 755 /usr/local/bin/bluelight-kde-layout
+  mkdir -p "$h/.config/autostart"
+  printf '[Desktop Entry]\nType=Application\nName=Bluelight KDE layout\nExec=/usr/local/bin/bluelight-kde-layout\nX-KDE-autostart-after=panel\n' > "$h/.config/autostart/bluelight-kde-layout.desktop"
+  : > "$mark"
+  chown -R "$I_USER:$I_USER" "$h/.config/autostart" "$mark" 2>/dev/null
 }
 
 # Tela ikontéma (modern): csak a standard színváltozat, közvetlenül GitHubról (az AUR-csomag mind a 15 színt építi, nagyon lassú)
