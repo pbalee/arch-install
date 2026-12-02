@@ -8,7 +8,7 @@
 # =============================================================================
 set -uo pipefail
 SCRIPT_VERSION="v3.30"
-SCRIPT_DATE="2026-11-14"
+SCRIPT_DATE="2026-12-02"
 
 ############################ BEÁLLÍTÁSOK – szabadon átírhatod ###################
 GH_USER="pbalee"
