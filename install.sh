@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # =============================================================================
-#  Arch Linux automata telepítő  –  BLUELIGHT INSTALLER   (pbalee, v3.33)
+#  Arch Linux automata telepítő  –  BLUELIGHT INSTALLER   (pbalee, v3.34)
 #
 #  Indítás (Arch ISO-ról bootolva, működő hálózattal):
 #
 #     bash <(curl -fsSL https://raw.githubusercontent.com/pbalee/arch-install/main/install.sh)
 # =============================================================================
 set -uo pipefail
-SCRIPT_VERSION="v3.33"
+SCRIPT_VERSION="v3.34"
 SCRIPT_DATE="2026-12-03"
 
 ############################ BEÁLLÍTÁSOK – szabadon átírhatod ###################
@@ -317,7 +317,7 @@ ask_software() {
       --checklist "Szóköz = kijelölés, Enter = tovább" 0 0 0 \
       office      "LibreOffice (magyar nyelvi csomagokkal)"           on \
       gaming      "Játék: Steam, Lutris, Wine, GameMode, ProtonUp-Qt" on \
-      vbox        "VirtualBox (host + dkms)"                          on \
+      kvm         "Virtuális gépek: QEMU/KVM + virt-manager (libvirt)" on \
       aur         "AUR segéd: yay"                                    on \
       rustdesk    "RustDesk távoli asztal (AUR) + szolgáltatás"       off \
       glava       "GLava hangvizualizáló (AUR; XFCE-nél + ksuperkey)"  on \
@@ -701,7 +701,7 @@ build_package_list() {
   has office  && PKGS+=(libreoffice-fresh libreoffice-fresh-hu)
   has gaming  && PKGS+=(steam lutris gamemode lib32-gamemode gamescope mangohud wine wine-gecko wine-mono
                         lib32-freetype2 lib32-gnutls lib32-libglvnd lib32-vulkan-icd-loader)
-  has vbox    && PKGS+=(virtualbox virtualbox-host-dkms)
+  has kvm     && PKGS+=(qemu-desktop libvirt edk2-ovmf virt-manager virt-install dnsmasq libosinfo swtpm)
   has freecad && PKGS+=(freecad)
   has solidcraft && PKGS+=(fuse2 fuse3)
   has flatpak && PKGS+=(flatpak)
@@ -978,6 +978,59 @@ Terminal=false
 Categories=Graphics;Engineering;
 EOF
 }
+# KVM/libvirt beállítása (chrootban és élő rendszeren is): csoport, szolgáltatás, NAT hálózat, tűzfal-szabályok, VM-mappa, bluelight-vm szkript
+setup_kvm() {
+  local live=0 h="/home/$I_USER" vmdir
+  [[ -d /run/systemd/system ]] && live=1
+  say "KVM/libvirt beállítása"
+  getent group libvirt >/dev/null && usermod -aG libvirt "$I_USER" 2>/dev/null || warn "A libvirt csoport hozzáadása nem sikerült."
+  systemctl enable libvirtd.service >/dev/null 2>&1 || warn "A libvirtd szolgáltatás engedélyezése nem sikerült."
+  mkdir -p /etc/libvirt/qemu/networks/autostart
+  [[ -f /etc/libvirt/qemu/networks/default.xml ]] && ln -sf ../default.xml /etc/libvirt/qemu/networks/autostart/default.xml
+  mkdir -p "$h/.config/libvirt"
+  printf 'uri_default = "qemu:///system"\n' > "$h/.config/libvirt/libvirt.conf"
+  chown -R "$I_USER:$I_USER" "$h/.config/libvirt" 2>/dev/null
+  # ufw: a virbr0 hálózat (DHCP/DNS a gépeknek, továbbítás az internetre) ne legyen letiltva
+  if [[ -f /etc/ufw/user.rules ]] && ! grep -q virbr0 /etc/ufw/user.rules; then
+    sed -i '/^### END RULES ###/i -A ufw-user-input -i virbr0 -j ACCEPT\n-A ufw-user-forward -i virbr0 -j ACCEPT\n-A ufw-user-forward -o virbr0 -j ACCEPT' /etc/ufw/user.rules
+    (( live )) && ufw reload >/dev/null 2>&1
+  fi
+  if [[ -d /Games ]]; then vmdir=/Games/Virtual/QEMU; else vmdir="$h/VMs"; fi
+  mkdir -p "$vmdir" && chown "$I_USER:$I_USER" "$vmdir" "$(dirname "$vmdir")" 2>/dev/null; chmod 755 "$vmdir"
+  cat > /usr/local/bin/bluelight-vm <<'VMEOF'
+#!/usr/bin/env bash
+# bluelight-vm [név] [ISO-fájl]  –  Arch tesztgép: UEFI, 8 GB RAM, 6 vCPU, 80 GB virtio lemez, 3D gyorsítás, NAT internet
+set -euo pipefail
+NAME=${1:-arch-teszt}; ISO=${2:-}
+RAM=8192; CPUS=6; DISK=80; POOL=games-qemu
+export LIBVIRT_DEFAULT_URI=qemu:///system
+if [[ -d /Games ]]; then DIR=/Games/Virtual/QEMU; else DIR=$HOME/VMs; fi
+mkdir -p "$DIR"
+id -nG | grep -qw libvirt || { echo "Nem vagy a libvirt csoportban: jelentkezz ki és be, majd próbáld újra."; exit 1; }
+systemctl is-active --quiet libvirtd || sudo systemctl start libvirtd
+virsh net-info default 2>/dev/null | grep -q 'Active:.*yes' || virsh net-start default
+virsh pool-info "$POOL" >/dev/null 2>&1 || { virsh pool-define-as "$POOL" dir --target "$DIR"; virsh pool-autostart "$POOL"; }
+virsh pool-info "$POOL" | grep -q 'State:.*running' || virsh pool-start "$POOL"
+virsh dominfo "$NAME" >/dev/null 2>&1 && { echo "Már van '$NAME' nevű gép: virsh undefine $NAME --nvram --remove-all-storage"; exit 1; }
+if [[ -z $ISO ]]; then
+  ISO=$DIR/archlinux-x86_64.iso
+  [[ -s $ISO ]] || { echo "Arch ISO letöltése..."; curl -fL --retry 3 -o "$ISO" https://geo.mirror.pkgbuild.com/iso/latest/archlinux-x86_64.iso; }
+fi
+chmod 644 "$ISO"
+OSI=archlinux; osinfo-query os short-id=$OSI >/dev/null 2>&1 || OSI=linux2022
+virt-install --name "$NAME" --memory "$RAM" --vcpus "$CPUS" --cpu host-passthrough \
+  --osinfo "$OSI" \
+  --boot uefi,firmware.feature0.name=enrolled-keys,firmware.feature0.enabled=no,firmware.feature1.name=secure-boot,firmware.feature1.enabled=no \
+  --disk pool=$POOL,size=$DISK,format=qcow2,bus=virtio \
+  --cdrom "$ISO" --network network=default,model=virtio \
+  --graphics spice,listen=none,gl.enable=yes --video virtio,accel3d=yes \
+  --sound ich9 --channel spicevmc --noautoconsole
+echo "Kész: '$NAME' elindult. Megnyitás: virt-manager --connect qemu:///system --show-domain-console $NAME"
+(virt-manager --connect qemu:///system --show-domain-console "$NAME" >/dev/null 2>&1 &) || true
+VMEOF
+  chmod 755 /usr/local/bin/bluelight-vm
+}
+
 BLLIB
   cat > /mnt/usr/local/bin/bluelight-apps <<'BLAPPS'
 #!/usr/bin/env bash
@@ -1000,7 +1053,7 @@ I_USER=${SUDO_USER:-${USER:-root}}
 source "$LIB"
 
 # Elemek (a megjelenítés sorrendje)
-IDS=(libreoffice gaming vbox chrome brave rustdesk media video freecad solidcraft godot androidsdk ollama flatpak wxscreensaver terep2)
+IDS=(libreoffice gaming kvm chrome brave rustdesk media video freecad solidcraft godot androidsdk ollama flatpak wxscreensaver terep2)
 
 # def <id>  ->  LABEL, PAC (pacman), AUR (AUR), CHECK (csomagnév vagy /útvonal), POST (telepítés után), UNPOST (eltávolítás előtt)
 def() {
@@ -1012,8 +1065,8 @@ def() {
       PAC=(steam lutris gamemode lib32-gamemode gamescope mangohud wine wine-gecko wine-mono
            lib32-freetype2 lib32-gnutls lib32-libglvnd lib32-vulkan-icd-loader)
       AUR=(python-inputs python-steam protonup-qt); CHECK=steam ;;
-    vbox) LABEL="VirtualBox (host + dkms)"
-      PAC=(linux-headers virtualbox virtualbox-host-dkms); CHECK=virtualbox; POST=post_vbox ;;
+    kvm) LABEL="Virtuális gépek: QEMU/KVM + virt-manager (libvirt)"
+      PAC=(qemu-desktop libvirt edk2-ovmf virt-manager virt-install dnsmasq libosinfo swtpm); CHECK=virt-manager; POST=setup_kvm ;;
     chrome) LABEL="Google Chrome (AUR)"; AUR=(google-chrome); CHECK=google-chrome ;;
     brave) LABEL="Brave böngésző (AUR)"; AUR=(brave-bin); CHECK=brave-bin ;;
     rustdesk) LABEL="RustDesk távoli asztal (AUR) + szolgáltatás"
@@ -1042,7 +1095,6 @@ def() {
   esac
 }
 
-post_vbox()      { run gpasswd -a "$I_USER" vboxusers; say "VirtualBox: a vboxusers csoport csak újra bejelentkezés után él."; }
 post_rustdesk()  { run systemctl enable --now rustdesk || warn "A rustdesk szolgáltatás indítása nem sikerült."; }
 unpost_rustdesk(){ run systemctl disable --now rustdesk 2>/dev/null; }
 post_flatpak()   { run flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo; }
@@ -1326,7 +1378,7 @@ ARCHUPD
   echo '%wheel ALL=(ALL:ALL) ALL' > /etc/sudoers.d/10-wheel
   chmod 440 /etc/sudoers.d/10-wheel
   local groups="" g
-  for g in wheel storage power input video audio optical vboxusers uucp; do
+  for g in wheel storage power input video audio optical libvirt uucp; do
     getent group "$g" >/dev/null && groups+="${groups:+,}$g"
   done
   # Meglévő /home esetén a régi tulajdonos UID/GID-jét használjuk, hogy a fájlok "sajátok" maradjanak
@@ -1354,12 +1406,14 @@ ARCHUPD
 EOF
   systemctl enable NetworkManager bluetooth fstrim.timer paccache.timer systemd-timesyncd reflector.timer
   has samba && systemctl enable smb nmb
+  has kvm && setup_kvm
   # Tűzfal (ufw): bejövő tiltva, kimenő engedve; Samba portjai nyitva, ha be van pipálva
   if [[ -f /etc/ufw/ufw.conf ]]; then
     sed -i 's/^ENABLED=.*/ENABLED=yes/' /etc/ufw/ufw.conf
     if has samba && [[ -f /etc/ufw/user.rules ]]; then
       sed -i '/^### END RULES ###/i -A ufw-user-input -p tcp -m multiport --dports 139,445 -j ACCEPT\n-A ufw-user-input -p udp -m multiport --dports 137,138 -j ACCEPT' /etc/ufw/user.rules
     fi
+    sed -i '/^### END RULES ###/i -A ufw-user-input -p tcp --dport 45682 -j ACCEPT\n-A ufw-user-input -p udp --dport 45682 -j ACCEPT' /etc/ufw/user.rules
     systemctl enable ufw || warn "Az ufw tűzfal engedélyezése nem sikerült."
   fi
   # zram: tömörített swap a memóriában (a lemezes swap mellett, magasabb prioritással)
@@ -1721,6 +1775,9 @@ AutoDeleteAddedTorrentFile=Always
 
 [GUI]
 MainWindow\FiltersSidebarVisible=false
+
+[BitTorrent]
+Session\Port=45682
 
 [LegalNotice]
 Accepted=true
