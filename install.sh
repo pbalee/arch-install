@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # =============================================================================
-#  Arch Linux automata telepítő  –  BLUELIGHT INSTALLER   (pbalee, v3.31)
+#  Arch Linux automata telepítő  –  BLUELIGHT INSTALLER   (pbalee, v3.33)
 #
 #  Indítás (Arch ISO-ról bootolva, működő hálózattal):
 #
 #     bash <(curl -fsSL https://raw.githubusercontent.com/pbalee/arch-install/main/install.sh)
 # =============================================================================
 set -uo pipefail
-SCRIPT_VERSION="v3.31"
+SCRIPT_VERSION="v3.33"
 SCRIPT_DATE="2026-12-03"
 
 ############################ BEÁLLÍTÁSOK – szabadon átírhatod ###################
@@ -319,7 +319,7 @@ ask_software() {
       gaming      "Játék: Steam, Lutris, Wine, GameMode, ProtonUp-Qt" on \
       vbox        "VirtualBox (host + dkms)"                          on \
       aur         "AUR segéd: yay"                                    on \
-      rustdesk    "RustDesk távoli asztal (AUR) + szolgáltatás"       on \
+      rustdesk    "RustDesk távoli asztal (AUR) + szolgáltatás"       off \
       glava       "GLava hangvizualizáló (AUR; XFCE-nél + ksuperkey)"  on \
       screensaver "XScreenSaver GL Matrix, energiagazd. KI (XFCE)" "$on_xfce" \
       flatpak     "Flatpak + Flathub"                                 on \
@@ -653,7 +653,7 @@ build_package_list() {
         bash-completion man-db man-pages pacman-contrib reflector
         htop glances duf inxi lsb-release mc unzip unrar 7zip
         udisks2 gvfs gvfs-afc gvfs-dnssd gvfs-gphoto2 gvfs-mtp gvfs-nfs gvfs-smb gvfs-wsdd
-        gnome-disk-utility bluez bluez-utils yad dialog
+        gnome-disk-utility bluez bluez-utils yad dialog ufw zram-generator
         pipewire pipewire-alsa pipewire-pulse pipewire-jack wireplumber gst-plugin-pipewire pavucontrol
         noto-fonts noto-fonts-emoji ttf-dejavu ttf-liberation
         firefox firefox-i18n-hu keepassxc qbittorrent audacious okular fastfetch accountsservice
@@ -1354,6 +1354,17 @@ ARCHUPD
 EOF
   systemctl enable NetworkManager bluetooth fstrim.timer paccache.timer systemd-timesyncd reflector.timer
   has samba && systemctl enable smb nmb
+  # Tűzfal (ufw): bejövő tiltva, kimenő engedve; Samba portjai nyitva, ha be van pipálva
+  if [[ -f /etc/ufw/ufw.conf ]]; then
+    sed -i 's/^ENABLED=.*/ENABLED=yes/' /etc/ufw/ufw.conf
+    if has samba && [[ -f /etc/ufw/user.rules ]]; then
+      sed -i '/^### END RULES ###/i -A ufw-user-input -p tcp -m multiport --dports 139,445 -j ACCEPT\n-A ufw-user-input -p udp -m multiport --dports 137,138 -j ACCEPT' /etc/ufw/user.rules
+    fi
+    systemctl enable ufw || warn "Az ufw tűzfal engedélyezése nem sikerült."
+  fi
+  # zram: tömörített swap a memóriában (a lemezes swap mellett, magasabb prioritással)
+  printf '[zram0]\nzram-size = min(ram / 2, 8192)\ncompression-algorithm = zstd\nswap-priority = 100\n' > /etc/systemd/zram-generator.conf
+  printf 'vm.swappiness = 150\nvm.page-cluster = 0\n' > /etc/sysctl.d/99-zram.conf
   # NVIDIA + Wayland: altatás/ébresztés szolgáltatások (nvidia-utils adja)
   [[ $I_GPU == nvidia ]] && { systemctl enable nvidia-suspend nvidia-resume nvidia-hibernate 2>/dev/null || warn "nvidia-suspend szolgáltatások nem engedélyezhetők."; }
   
