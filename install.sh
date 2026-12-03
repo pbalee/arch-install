@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # =============================================================================
-#  Arch Linux automata telepítő  –  BLUELIGHT INSTALLER   (pbalee, v3.30)
+#  Arch Linux automata telepítő  –  BLUELIGHT INSTALLER   (pbalee, v3.31)
 #
 #  Indítás (Arch ISO-ról bootolva, működő hálózattal):
 #
 #     bash <(curl -fsSL https://raw.githubusercontent.com/pbalee/arch-install/main/install.sh)
 # =============================================================================
 set -uo pipefail
-SCRIPT_VERSION="v3.30"
-SCRIPT_DATE="2026-12-02"
+SCRIPT_VERSION="v3.31"
+SCRIPT_DATE="2026-12-03"
 
 ############################ BEÁLLÍTÁSOK – szabadon átírhatod ###################
 GH_USER="pbalee"
@@ -687,7 +687,7 @@ build_package_list() {
                   gnome-system-monitor gnome-text-editor gnome-user-docs gnome-user-share gnome-weather
                   grilo-plugins gvfs-goa gvfs-onedrive xdg-desktop-portal-gnome xdg-user-dirs-gtk) ;;
     kde)   PKGS+=(xorg-server plasma-meta sddm konsole dolphin kate ark kvantum git)
-           [[ $KDELOOK == eos ]] && PKGS+=(fish fastfetch ttf-liberation) ;;
+           [[ $KDELOOK == eos ]] && PKGS+=(fish fastfetch ttf-liberation qt6-svg qt6-virtualkeyboard qt6-multimedia-ffmpeg) ;;
   esac
 
   case $GPU in
@@ -1522,24 +1522,43 @@ install_gnome_look() {
   rm -rf "$tmp"
 }
 
+# Témák telepítése gyökérként: sok téma-telepítő a $HOME-ba (a chrootban: /root) tesz, ahol a felhasználó nem látja.
+# Ezért ideiglenes HOME-mal futtatjuk, majd a végeredményt a rendszerszintű mappákba másoljuk.
+kde_theme_install() {   # kde_theme_install <repo-url> [telepítő-argumentumok...]
+  local url=$1 tmp hm; shift
+  tmp=$(mktemp -d); hm=$tmp/home; mkdir -p "$hm"
+  if git clone --depth 1 "$url" "$tmp/src" >/dev/null 2>&1 \
+     && (cd "$tmp/src" && HOME=$hm XDG_DATA_HOME=$hm/.local/share ./install.sh "$@" >/dev/null 2>&1); then
+    [[ -d $hm/.local/share ]] && cp -a "$hm/.local/share/." /usr/share/ 2>/dev/null
+    [[ -d $hm/.config/Kvantum ]] && { mkdir -p /usr/share/Kvantum; cp -a "$hm/.config/Kvantum/." /usr/share/Kvantum/; }
+    [[ -d $hm/.icons ]] && cp -a "$hm/.icons/." /usr/share/icons/ 2>/dev/null
+    SRC_DIR_LAST=$tmp/src
+    cp -a "$tmp/src" "${tmp}.src" 2>/dev/null; SRC_DIR_LAST=${tmp}.src
+    rm -rf "$tmp"; return 0
+  fi
+  rm -rf "$tmp"; return 1
+}
+
 # KDE külső: Endless (Windows11-Endless) globális téma + Win11 ikonok + Afterglow kurzor + SDDM-téma
 install_kde_look() {
   case ${I_KDELOOK:-endless} in eos) install_kde_eos; return 0 ;; none) return 0 ;; esac
   local tmp h="/home/$I_USER" f g k v line mark="/home/$I_USER/.config/.bluelight-endless"
   tmp=$(mktemp -d)
   say "KDE: Endless téma"
-  if git clone --depth 1 https://github.com/yeyushengfan258/Endless-kde.git "$tmp/e" >/dev/null 2>&1 \
-     && (cd "$tmp/e" && ./install.sh >/dev/null 2>&1); then
+  if kde_theme_install https://github.com/yeyushengfan258/Endless-kde.git; then
     mkdir -p /usr/share/sddm/themes /etc/sddm.conf.d
-    cp -r "$tmp/e/sddm/6.0/Windows11-Endless" /usr/share/sddm/themes/ 2>/dev/null \
+    cp -r "${SRC_DIR_LAST}/sddm/6.0/Windows11-Endless" /usr/share/sddm/themes/ 2>/dev/null \
       && printf '[Theme]\nCurrent=Windows11-Endless\n' > /etc/sddm.conf.d/10-theme.conf
+    rm -rf "$SRC_DIR_LAST"
+    [[ -d /usr/share/plasma/look-and-feel/com.github.yeyushengfan258.Windows11-Endless ]] \
+      || warn "Az Endless téma fájljai nem kerültek a /usr/share/plasma alá."
   else
     warn "Az Endless KDE-téma telepítése nem sikerült."; rm -rf "$tmp"; return 0
   fi
-  git clone --depth 1 https://github.com/yeyushengfan258/Win11-icon-theme.git "$tmp/i" >/dev/null 2>&1 \
-    && (cd "$tmp/i" && ./install.sh -d /usr/share/icons >/dev/null 2>&1) || warn "A Win11 ikontéma telepítése nem sikerült."
-  git clone --depth 1 https://github.com/yeyushengfan258/Afterglow-cursors.git "$tmp/c" >/dev/null 2>&1 \
-    && (cd "$tmp/c" && ./install.sh >/dev/null 2>&1) || warn "Az Afterglow kurzortéma telepítése nem sikerült."
+  kde_theme_install https://github.com/yeyushengfan258/Win11-icon-theme.git -d /usr/share/icons || warn "A Win11 ikontéma telepítése nem sikerült."
+  rm -rf "${SRC_DIR_LAST:-/nonexistent}"
+  kde_theme_install https://github.com/yeyushengfan258/Afterglow-cursors.git || warn "Az Afterglow kurzortéma telepítése nem sikerült."
+  rm -rf "${SRC_DIR_LAST:-/nonexistent}"
   # A téma saját alapbeállításai a felhasználónak (új home-nál, vagy ha még nem történt meg)
   if [[ $I_HOME_NEW == 1 || ! -e $mark ]]; then
     mkdir -p "$h/.config/Kvantum"
@@ -1571,6 +1590,19 @@ install_kde_eos() {
   [[ -n $cur  ]] || warn "A Qogir kurzortéma nem települt, marad az alap kurzor."
   [[ -n $sty  ]] || warn "A Darkly stílus nem települt, marad a Breeze."
   kw() { runuser -l "$I_USER" -c "kwriteconfig6 --file '$1' --group '$2' --key '$3' '$4'" 2>/dev/null; }
+  # Extra globális témák (kiválasztható a Rendszerbeállításokban) – az Endless is
+  kde_theme_install https://github.com/yeyushengfan258/Endless-kde.git && rm -rf "$SRC_DIR_LAST" || warn "Az Endless globális téma telepítése nem sikerült."
+  # SDDM: sddm-astronaut-theme (modern, animált bejelentkező)
+  if git clone --depth 1 https://github.com/keyitdev/sddm-astronaut-theme.git /usr/share/sddm/themes/sddm-astronaut-theme >/dev/null 2>&1; then
+    cp -r /usr/share/sddm/themes/sddm-astronaut-theme/Fonts/* /usr/share/fonts/ 2>/dev/null; fc-cache -f >/dev/null 2>&1
+    [[ -e /usr/share/sddm/themes/sddm-astronaut-theme/Themes/black_hole.conf ]] \
+      && sed -i 's|^ConfigFile=.*|ConfigFile=Themes/black_hole.conf|' /usr/share/sddm/themes/sddm-astronaut-theme/metadata.desktop
+    mkdir -p /etc/sddm.conf.d
+    printf '[Theme]\nCurrent=sddm-astronaut-theme\n' > /etc/sddm.conf.d/10-theme.conf
+    printf '[General]\nInputMethod=qtvirtualkeyboard\n' > /etc/sddm.conf.d/virtualkbd.conf
+  else
+    warn "Az SDDM Astronaut téma letöltése nem sikerült, marad az alap bejelentkező."
+  fi
   kw kdeglobals KDE LookAndFeelPackage org.kde.breezedark.desktop
   kw kdeglobals General ColorScheme BreezeDark
   [[ -n $sty  ]] && kw kdeglobals KDE widgetStyle "$sty"
