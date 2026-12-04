@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # =============================================================================
-#  Arch Linux automata telepítő  –  BLUELIGHT INSTALLER   (pbalee, v3.34)
+#  Arch Linux automata telepítő  –  BLUELIGHT INSTALLER   (pbalee, v3.35)
 #
 #  Indítás (Arch ISO-ról bootolva, működő hálózattal):
 #
 #     bash <(curl -fsSL https://raw.githubusercontent.com/pbalee/arch-install/main/install.sh)
 # =============================================================================
 set -uo pipefail
-SCRIPT_VERSION="v3.34"
-SCRIPT_DATE="2026-12-03"
+SCRIPT_VERSION="v3.35"
+SCRIPT_DATE="2026-12-04"
 
 ############################ BEÁLLÍTÁSOK – szabadon átírhatod ###################
 GH_USER="pbalee"
@@ -292,7 +292,6 @@ ask_software() {
 
   GRUBTHEME=$(menu "GRUB téma" "Melyik GRUB témát használjuk?" \
       blackice    "Blackice (a saját GitHub-repódból)" \
-      hyperfluent "HyperFluent - Arch változat (Coopydood, GPL-3.0)" \
       none        "Nincs téma (alap GRUB)") || cancel
 
   KDELOOK=endless
@@ -311,36 +310,45 @@ ask_software() {
         none    "Nincs         - alap (világos) téma") || cancel
   fi
 
-  local on_xfce=off
-  [[ $DE == xfce ]] && on_xfce=on
-  EXTRAS=$(d --separate-output --title "Extra csomagok és szolgáltatások" \
-      --checklist "Szóköz = kijelölés, Enter = tovább" 0 0 0 \
-      office      "LibreOffice (magyar nyelvi csomagokkal)"           on \
-      gaming      "Játék: Steam, Lutris, Wine, GameMode, ProtonUp-Qt" on \
-      kvm         "Virtuális gépek: QEMU/KVM + virt-manager (libvirt)" on \
-      aur         "AUR segéd: yay"                                    on \
-      rustdesk    "RustDesk távoli asztal (AUR) + szolgáltatás"       off \
-      glava       "GLava hangvizualizáló (AUR; XFCE-nél + ksuperkey)"  on \
-      screensaver "XScreenSaver GL Matrix, energiagazd. KI (XFCE)" "$on_xfce" \
-      flatpak     "Flatpak + Flathub"                                 on \
-      samba       "Samba fájlmegosztás (WORKGROUP)"                   on \
-      media       "Média: yt-dlp, ffmpeg, GStreamer kodekek, Drawing"  on \
-      video       "Videó: Kdenlive, Shotcut, OBS, LosslessCut, Screenkey" on \
-      freecad     "CAD: FreeCAD"                                      off \
-      devtools    "Fejlesztés: Godot (+Mono), JDK 17, Android SDK/NDK + adb (exporthoz)" off \
-      ollama      "Ollama (helyi AI; NVIDIA-nál CUDA – nagy letöltés)"  off \
-      chrome      "Google Chrome böngésző (AUR)"                      off \
-      brave       "Brave böngésző (AUR)"                              off \
-      solidcraft  "SolidCraft CAD (GitHub release AppImage)"         off \
-      profile     "XFCE profil visszatöltése GitHubról"               "$on_xfce" \
-      wxscreensaver "wxscreensaver (Wayland képernyőkímélő, saját GitHub)" off \
-      terep2      "Terep2 (Godot, Linux – Google Drive-ról)" off \
-      drives      "Extra meghajtók fstab-ba (/Games, /Download)"      off) || cancel
+  # id | rövid név | mit tartalmaz (a lista alján látszik a kijelölt tételnél) | alapból kijelölt
+  XI=(
+    "office|Irodai csomag: LibreOffice|LibreOffice (szövegszerkesztő, táblázat, bemutató) + magyar nyelvi csomagok|on"
+    "gaming|Játékok: Steam, Lutris, Wine|Steam, Lutris, Wine (+Mono/Gecko), GameMode, Gamescope, MangoHud, ProtonUp-Qt|on"
+    "kvm|Virtuális gépek: QEMU/KVM|QEMU/KVM + virt-manager + libvirt + bluelight-vm parancs (kész Arch tesztgép)|off"
+    "vbox|Virtuális gépek: VirtualBox|VirtualBox + DKMS modulok (a QEMU/KVM helyett vagy mellett)|off"
+    "aur|AUR segéd: yay|yay (AUR csomagok kezelése parancssorból)|off"
+    "rustdesk|Távoli asztal: RustDesk|RustDesk (AUR) + rendszerszolgáltatás; Plasma/Wayland alatt instabil lehet|off"
+    "glava|Hangvizualizáló: GLava|GLava az asztalon (AUR); XFCE-nél ksuperkey-jel|off"
+    "screensaver|Képernyőkímélő: XScreenSaver (XFCE)|XScreenSaver GL Matrix, 10 perc után indul, energiagazdálkodás kikapcsolva|off"
+    "flatpak|Flatpak + Flathub|Flatpak támogatás és a Flathub tároló|off"
+    "samba|Fájlmegosztás: Samba|Samba (WORKGROUP) + tűzfalnyitás a 137-139, 445 portokon|off"
+    "media|Média eszközök|yt-dlp, ffmpeg, GStreamer kodekek, Drawing|off"
+    "video|Videó: Kdenlive, Shotcut, OBS|Kdenlive, Shotcut, OBS Studio, LosslessCut, Screenkey|off"
+    "freecad|CAD: FreeCAD|FreeCAD|off"
+    "devtools|Fejlesztés: Godot + Android SDK|Godot (+Mono), JDK 17, Android SDK/NDK, adb (exporthoz)|off"
+    "ollama|Helyi AI: Ollama|Ollama (NVIDIA-nál CUDA-val) – nagy letöltés|off"
+    "chrome|Böngésző: Google Chrome|Google Chrome (AUR)|off"
+    "brave|Böngésző: Brave|Brave (AUR)|off"
+    "solidcraft|CAD: SolidCraft|SolidCraft (GitHub-os AppImage)|off"
+    "profile|XFCE profil visszatöltése|A saját XFCE beállításaid letöltése a GitHub-repódból (csak XFCE)|off"
+    "wxscreensaver|Képernyőkímélő: wxscreensaver|Saját Wayland képernyőkímélő a GitHub-repódból|off"
+    "terep2|Játék: Terep2|Terep2 (Godot, Linux) – Google Drive-ról|off"
+    "drives|Extra meghajtók (/Games, /Download)|A /Games (ext4) és /Download (NTFS) meghajtók felvétele az fstab-ba|off"
+  )
+  XT=(); local xi xargs=()
+  for xi in "${XI[@]}"; do
+    IFS='|' read -r xid xtitle xhelp xstate <<<"$xi"
+    XT[$xid]=$xtitle
+    xargs+=("$xid" "$xtitle" "$xstate" "$xhelp")
+  done
+  EXTRAS=$(d --separate-output --no-tags --item-help --title "Extra csomagok és szolgáltatások" \
+      --checklist "Szóköz = kijelölés/törlés, Enter = tovább.\nA lista alján látod, mit tartalmaz a kijelölt tétel." 0 0 0 "${xargs[@]}") || cancel
   # XFCE-specifikus tételek: más asztali környezetnél nem települnek (XScreenSaver, XFCE-profil)
   if [[ $DE != xfce ]]; then
     EXTRAS=$(grep -vxE 'screensaver|profile' <<<"$EXTRAS")
   fi
 }
+declare -A XT=()
 has() { grep -qx "$1" <<<"$EXTRAS"; }
 need_aur() { return 0; }   # a blueberry miatt mindig van AUR-lépés
 
@@ -548,7 +556,15 @@ confirm_all() {
   s+="Gépnév:         $HOSTNAME_\n"
   s+="Felhasználó:    $USERNAME_\n"
   s+="Asztali:        $DE     Videókártya: $GPU\n"
-  s+="Extrák:         $(tr '\n' ' ' <<<"$EXTRAS")\n\n"
+  s+="Rendszerindító téma (GRUB): $GRUBTHEME\n"
+  [[ $DE == kde ]] && s+="KDE kinézet:    $KDELOOK\n"
+  s+="\nTELEPÍTENDŐ EXTRÁK:\n"
+  if [[ -n $EXTRAS ]]; then
+    local x; while read -r x; do [[ -n $x ]] && s+="   [x] ${XT[$x]:-$x}\n"; done <<<"$EXTRAS"
+  else
+    s+="   (nincs kijelölve extra)\n"
+  fi
+  s+="\n"
   case $MODE in
     new)      s+="LEMEZ:  $TARGET  ($DISK_GIB GiB)  --  a TELJES tartalma TÖRLŐDIK!\n" ;;
     keephome) s+="LEMEZ:  $TARGET  ($DISK_GIB GiB)  --  a /home MARAD, törlődik: ${DEL_PARTS[*]}\n" ;;
@@ -701,6 +717,7 @@ build_package_list() {
   has office  && PKGS+=(libreoffice-fresh libreoffice-fresh-hu)
   has gaming  && PKGS+=(steam lutris gamemode lib32-gamemode gamescope mangohud wine wine-gecko wine-mono
                         lib32-freetype2 lib32-gnutls lib32-libglvnd lib32-vulkan-icd-loader)
+  has vbox    && PKGS+=(virtualbox virtualbox-host-dkms)
   has kvm     && PKGS+=(qemu-desktop libvirt edk2-ovmf virt-manager virt-install dnsmasq libosinfo swtpm)
   has freecad && PKGS+=(freecad)
   has solidcraft && PKGS+=(fuse2 fuse3)
@@ -1053,7 +1070,7 @@ I_USER=${SUDO_USER:-${USER:-root}}
 source "$LIB"
 
 # Elemek (a megjelenítés sorrendje)
-IDS=(libreoffice gaming kvm chrome brave rustdesk media video freecad solidcraft godot androidsdk ollama flatpak wxscreensaver terep2)
+IDS=(libreoffice gaming kvm vbox chrome brave rustdesk media video freecad solidcraft godot androidsdk ollama flatpak wxscreensaver terep2)
 
 # def <id>  ->  LABEL, PAC (pacman), AUR (AUR), CHECK (csomagnév vagy /útvonal), POST (telepítés után), UNPOST (eltávolítás előtt)
 def() {
@@ -1065,6 +1082,8 @@ def() {
       PAC=(steam lutris gamemode lib32-gamemode gamescope mangohud wine wine-gecko wine-mono
            lib32-freetype2 lib32-gnutls lib32-libglvnd lib32-vulkan-icd-loader)
       AUR=(python-inputs python-steam protonup-qt); CHECK=steam ;;
+    vbox) LABEL="VirtualBox (host + dkms)"
+      PAC=(linux-headers virtualbox virtualbox-host-dkms); CHECK=virtualbox; POST=post_vbox ;;
     kvm) LABEL="Virtuális gépek: QEMU/KVM + virt-manager (libvirt)"
       PAC=(qemu-desktop libvirt edk2-ovmf virt-manager virt-install dnsmasq libosinfo swtpm); CHECK=virt-manager; POST=setup_kvm ;;
     chrome) LABEL="Google Chrome (AUR)"; AUR=(google-chrome); CHECK=google-chrome ;;
@@ -1095,6 +1114,7 @@ def() {
   esac
 }
 
+post_vbox()      { run gpasswd -a "$I_USER" vboxusers; say "VirtualBox: a vboxusers csoport csak újra bejelentkezés után él."; }
 post_rustdesk()  { run systemctl enable --now rustdesk || warn "A rustdesk szolgáltatás indítása nem sikerült."; }
 unpost_rustdesk(){ run systemctl disable --now rustdesk 2>/dev/null; }
 post_flatpak()   { run flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo; }
@@ -1378,7 +1398,7 @@ ARCHUPD
   echo '%wheel ALL=(ALL:ALL) ALL' > /etc/sudoers.d/10-wheel
   chmod 440 /etc/sudoers.d/10-wheel
   local groups="" g
-  for g in wheel storage power input video audio optical libvirt uucp; do
+  for g in wheel storage power input video audio optical libvirt vboxusers uucp; do
     getent group "$g" >/dev/null && groups+="${groups:+,}$g"
   done
   # Meglévő /home esetén a régi tulajdonos UID/GID-jét használjuk, hogy a fájlok "sajátok" maradjanak
@@ -1486,19 +1506,6 @@ EOF
         warn "A GRUB téma letöltése nem sikerült, téma nélkül folytatom."
       fi
       rm -rf /tmp/repo.tar.gz "/tmp/${I_GH_REPO}-${I_GH_BRANCH}" 2>/dev/null || true
-      ;;
-    hyperfluent)
-      say "HyperFluent GRUB téma (Arch változat) telepítése"
-      rm -rf /tmp/hyperfluent
-      if git clone --depth 1 https://github.com/Coopydood/HyperFluent-GRUB-Theme.git /tmp/hyperfluent \
-         && [[ -f /tmp/hyperfluent/arch/theme.txt ]]; then
-        rm -rf "$grub_dir/themes/hyperfluent"
-        cp -r /tmp/hyperfluent/arch "$grub_dir/themes/hyperfluent"
-        grub_theme_on hyperfluent
-      else
-        warn "A HyperFluent téma letöltése nem sikerült, téma nélkül folytatom."
-      fi
-      rm -rf /tmp/hyperfluent
       ;;
     *) say "GRUB téma nélkül" ;;
   esac
