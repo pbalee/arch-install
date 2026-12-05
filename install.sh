@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # =============================================================================
-#  Arch Linux automata telepítő  –  BLUELIGHT INSTALLER   (pbalee, v3.37)
+#  Arch Linux automata telepítő  –  BLUELIGHT INSTALLER   (pbalee, v3.38)
 #
 #  Indítás (Arch ISO-ról bootolva, működő hálózattal):
 #
 #     bash <(curl -fsSL https://raw.githubusercontent.com/pbalee/arch-install/main/install.sh)
 # =============================================================================
 set -uo pipefail
-SCRIPT_VERSION="v3.37"
+SCRIPT_VERSION="v3.38"
 SCRIPT_DATE="2026-12-05"
 
 ############################ BEÁLLÍTÁSOK – szabadon átírhatod ###################
@@ -1267,6 +1267,8 @@ alias ll='ls -lah --color=auto'
 alias ls='ls --color=auto'
 alias grep='grep --color=auto'
 if command -v yay >/dev/null 2>&1; then alias y='yay -Syu'; else alias y='sudo pacman -Syu'; fi
+# Terminálnyitáskor minimális rendszerinfó (kis logó + CPU, memória, ablakkezelő, téma, betű)
+if [[ $- == *i* ]] && command -v fastfetch >/dev/null 2>&1; then fastfetch; fi
 ALIASBLOCK
 )
 add_aliases() { grep -q 'pbalee aliasok' "$1" 2>/dev/null || printf '\n%s\n' "$ALIASES" >> "$1"; }
@@ -1395,6 +1397,22 @@ echo "Frissítés kész!"
 ARCHUPD
   chmod +x /usr/local/bin/arch-update
   add_aliases /etc/skel/.bashrc
+  mkdir -p /etc/skel/.config/fastfetch
+  cat > /etc/skel/.config/fastfetch/config.jsonc <<'FFEOF'
+{
+  "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
+  "logo": { "type": "builtin", "source": "arch_small", "padding": { "right": 2 } },
+  "display": { "separator": "  ", "key": { "width": 10 } },
+  "modules": [
+    { "type": "title", "format": "{user-name-colored}@{host-name-colored}" },
+    { "type": "cpu", "key": "CPU", "keyColor": "blue" },
+    { "type": "memory", "key": "Memória", "keyColor": "blue" },
+    { "type": "wm", "key": "Ablakkezelő", "keyColor": "blue" },
+    { "type": "theme", "key": "Téma", "keyColor": "blue" },
+    { "type": "font", "key": "Betűk", "keyColor": "blue" }
+  ]
+}
+FFEOF
   add_aliases /root/.bashrc
 
   say "Felhasználó és sudo"
