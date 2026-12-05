@@ -30,6 +30,23 @@ A szkript csak ISO-ról, UEFI módban és rootként fut. Telepített rendszeren 
 - **Utólagos telepítés:** a `bluelight-apps` paranccsal (és menüvel) az extrák később is felrakhatók vagy törölhetők pipálós listából.
 - **QEMU/KVM tesztgép:** a `bluelight-vm` parancs UEFI-s Arch tesztgépet hoz létre (8 GB RAM, 6 vCPU, 80 GB lemez, 3D gyorsítás, NAT internet).
 
+## Aliasok és parancsok
+
+A telepítés minden felhasználónak beállítja ezeket a rövidítéseket (`~/.bashrc`):
+
+| Alias | Mit csinál |
+| --- | --- |
+| `u` | Teljes frissítés: `pacman -Syu`, majd Flatpak-frissítés, ha van (`arch-update`) |
+| `y` | `yay -Syu` (AUR is), ha nincs yay, sima `sudo pacman -Syu` |
+| `rem` | Takarítás (`arch-clean`): pacman-gyorsítótár (2 verzió marad), árva csomagok törlése, journal 7 napnál régebbi része |
+| `in` | Csomag telepítése: `sudo pacman -S <csomag>` |
+| `sr` | Újraindítás: `sudo reboot` |
+| `cl` | Képernyő törlése (`clear`) |
+| `e` | Kilépés (`exit`) |
+| `ll` | Részletes lista, rejtett fájlokkal (`ls -lah`) |
+
+Egyéb parancsok: `bluelight-apps` (alkalmazások utólagos telepítése/törlése pipálós listából), `bluelight-vm` (QEMU/KVM Arch tesztgép létrehozása, ha a KVM extra telepítve van).
+
 ## A repó tartalma
 
 | Elem | Szerep |
