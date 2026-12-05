@@ -1,16 +1,47 @@
 # arch-install
 
-Menüvezérelt, automatizált Arch Linux telepítő (UEFI). Indítás az Arch ISO-ról, működő hálózattal:
+Menüvezérelt, automatizált Arch Linux telepítő UEFI gépekre. Egyetlen szkript (`install.sh`), `dialog` alapú felülettel, magyar nyelven.
+
+## Indítás
+
+Az Arch telepítő ISO-ról indulva, működő hálózattal, rootként:
 
 ```bash
 bash <(curl -fsSL https://raw.githubusercontent.com/pbalee/arch-install/main/install.sh)
 ```
 
-**Mit tud**
-- Lemez: új tábla, **meglévő /home megtartása** vagy kézi partíció-választás; ext4 / btrfs / xfs, swap (RAM fele)
-- GRUB + os-prober, választható téma (Blackice / HyperFluent / nincs)
-- XFCE (Whisker menü, sötét téma: Arc-Dark / Materia-dark, Qt-s programokkal együtt), GNOME vagy KDE
-- Videókártya-driverek, Steam, Lutris, VirtualBox, LibreOffice, FreeCAD, SolidCraft, RustDesk, Chrome, GLava
-- XScreenSaver (GL Matrix), Audacious Winamp-skinek, XFCE-profil visszatöltése
+A szkript csak ISO-ról, UEFI módban és rootként fut. Telepített rendszeren leáll, mielőtt bármit módosítana.
 
-**A repó tartalma:** `install.sh` (telepítő) · `blackice/` (GRUB téma) · `Pictures/` (avatar, háttér, menü-ikon) · `Winamp Skins/` · `xfce-backup.tar.gz` (XFCE profil)
+## Hogyan működik
+
+1. **Előkészítés:** hálózat- és UEFI-ellenőrzés, gyors tükörszerverek (reflector), a live rendszer pacman beállítása, a konzolbetű igazítása a képernyő felbontásához.
+2. **Kérdések:** gépnév, felhasználó, jelszavak, lemez és partíciók, fájlrendszer, asztali környezet, videókártya, GRUB-téma, extra csomagok. Minden menüből vissza lehet lépni, a végén összegző képernyő mutatja, mi fog történni.
+3. **Telepítés:** a felső sávban a cím, az alsó sávban százalékos folyamatjelző látszik, közte görgetődik a napló. Az alaprendszer `pacstrap`-pel készül, utána két chroot-fázis konfigurálja a rendszert (rendszerbeállítások, majd AUR, témák, profilok).
+4. **Befejezés:** a telepítés teljes időtartama és az esetleges figyelmeztetések listája (`/var/log/arch-install.log`) látszik, majd újraindítási lehetőség.
+
+## Mit tud
+
+- **Lemez:** teljes lemez új táblával, meglévő `/home` megtartása, vagy kézi partícióválasztás. Sorrend: EFI, root, home, swap. ext4, btrfs vagy xfs. A swap alapból a RAM fele.
+- **Rendszerindító:** GRUB + os-prober (más rendszerek felismerése), választható Blackice téma.
+- **Asztali környezet:** XFCE, GNOME, KDE Plasma, vagy semmi. KDE-hez két kinézet: Endless (Windows 11-szerű) vagy EndeavourOS-stílus.
+- **Alap:** PipeWire, NetworkManager, Firefox, KeePassXC, qBittorrent, Audacious, VLC, Mousepad, minden fájlrendszer eszköze (gparted, ntfs, exfat, btrfs, xfs, f2fs, jfs...), `ufw` tűzfal (bejövő tiltva), zram swap.
+- **Videókártya:** NVIDIA (nvidia-open), AMD, Intel.
+- **Választható extrák** (alapból csak az irodai és a játékcsomag, a yay, a GLava, a Terep2 és a wxscreensaver van kijelölve): LibreOffice, Steam/Lutris/Wine, QEMU/KVM, VirtualBox, FreeCAD, SolidCraft, Godot + Android SDK, Ollama, RustDesk, Chrome, Brave, Flatpak, Samba, média- és videóeszközök, extra meghajtók (`/Games`, `/Download`).
+- **Utólagos telepítés:** a `bluelight-apps` paranccsal (és menüvel) az extrák később is felrakhatók vagy törölhetők pipálós listából.
+- **QEMU/KVM tesztgép:** a `bluelight-vm` parancs UEFI-s Arch tesztgépet hoz létre (8 GB RAM, 6 vCPU, 80 GB lemez, 3D gyorsítás, NAT internet).
+
+## A repó tartalma
+
+| Elem | Szerep |
+| --- | --- |
+| `install.sh` | A telepítő |
+| `blackice/` | GRUB téma |
+| `Pictures/` | Avatar, háttérkép, menü-ikon |
+| `Winamp Skins/` | Audacious Winamp-skinek |
+| `xfce-backup.tar.gz` | XFCE profil, `gnome-backup.txt`: GNOME beállítások (dconf) |
+
+## Megjegyzések
+
+- A témák és néhány eszköz GitHubról vagy AUR-ból töltődik le rögzített verzió nélkül, ezért egy távoli változás elronthat egy lépést. A hibák nem állítják meg a telepítést, a végén figyelmeztetésként jelennek meg.
+- Lemeztitkosítás és btrfs pillanatképek nincsenek benne.
+- A szkript verziója és dátuma a nyitó képernyőn látszik.
