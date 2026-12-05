@@ -23,7 +23,7 @@ A szkript csak ISO-ról, UEFI módban és rootként fut. Telepített rendszeren 
 
 - **Lemez:** teljes lemez új táblával, meglévő `/home` megtartása, vagy kézi partícióválasztás. Sorrend: EFI, root, home, swap. ext4, btrfs vagy xfs. A swap alapból a RAM fele.
 - **Rendszerindító:** GRUB + os-prober (más rendszerek felismerése), választható Blackice téma.
-- **Asztali környezet:** XFCE, GNOME, KDE Plasma, vagy semmi. KDE-hez két kinézet: Endless (Windows 11-szerű) vagy EndeavourOS-stílus.
+- **Asztali környezet:** XFCE, GNOME, KDE Plasma, vagy semmi. KDE-hez három kinézet: modern sötét (alapértelmezett, GNOME-szerű elrendezés: felső sáv + alul lebegő dokk), Endless (Windows 11-szerű) vagy alap Plasma.
 - **Alap:** PipeWire, NetworkManager, Firefox, KeePassXC, qBittorrent, Audacious, VLC, Mousepad, minden fájlrendszer eszköze (gparted, ntfs, exfat, btrfs, xfs, f2fs, jfs...), `ufw` tűzfal (bejövő tiltva), zram swap.
 - **Videókártya:** NVIDIA (nvidia-open), AMD, Intel.
 - **Választható extrák** (alapból csak az irodai és a játékcsomag, a yay, a GLava, a Terep2 és a wxscreensaver van kijelölve): LibreOffice, Steam/Lutris/Wine, QEMU/KVM, VirtualBox, FreeCAD, SolidCraft, Godot + Android SDK, Ollama, RustDesk, Chrome, Brave, Flatpak, Samba, média- és videóeszközök, extra meghajtók (`/Games`, `/Download`).
