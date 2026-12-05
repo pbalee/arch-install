@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # =============================================================================
-#  Arch Linux automata telepítő  –  BLUELIGHT INSTALLER   (pbalee, v3.35)
+#  Arch Linux automata telepítő  –  BLUELIGHT INSTALLER   (pbalee, v3.37)
 #
 #  Indítás (Arch ISO-ról bootolva, működő hálózattal):
 #
 #     bash <(curl -fsSL https://raw.githubusercontent.com/pbalee/arch-install/main/install.sh)
 # =============================================================================
 set -uo pipefail
-SCRIPT_VERSION="v3.35"
-SCRIPT_DATE="2026-12-04"
+SCRIPT_VERSION="v3.37"
+SCRIPT_DATE="2026-12-05"
 
 ############################ BEÁLLÍTÁSOK – szabadon átírhatod ###################
 GH_USER="pbalee"
@@ -316,9 +316,9 @@ ask_software() {
     "gaming|Játékok: Steam, Lutris, Wine|Steam, Lutris, Wine (+Mono/Gecko), GameMode, Gamescope, MangoHud, ProtonUp-Qt|on"
     "kvm|Virtuális gépek: QEMU/KVM|QEMU/KVM + virt-manager + libvirt + bluelight-vm parancs (kész Arch tesztgép)|off"
     "vbox|Virtuális gépek: VirtualBox|VirtualBox + DKMS modulok (a QEMU/KVM helyett vagy mellett)|off"
-    "aur|AUR segéd: yay|yay (AUR csomagok kezelése parancssorból)|off"
+    "aur|AUR segéd: yay|yay (AUR csomagok kezelése parancssorból)|on"
     "rustdesk|Távoli asztal: RustDesk|RustDesk (AUR) + rendszerszolgáltatás; Plasma/Wayland alatt instabil lehet|off"
-    "glava|Hangvizualizáló: GLava|GLava az asztalon (AUR); XFCE-nél ksuperkey-jel|off"
+    "glava|Hangvizualizáló: GLava|GLava az asztalon (AUR); XFCE-nél ksuperkey-jel|on"
     "screensaver|Képernyőkímélő: XScreenSaver (XFCE)|XScreenSaver GL Matrix, 10 perc után indul, energiagazdálkodás kikapcsolva|off"
     "flatpak|Flatpak + Flathub|Flatpak támogatás és a Flathub tároló|off"
     "samba|Fájlmegosztás: Samba|Samba (WORKGROUP) + tűzfalnyitás a 137-139, 445 portokon|off"
@@ -331,8 +331,8 @@ ask_software() {
     "brave|Böngésző: Brave|Brave (AUR)|off"
     "solidcraft|CAD: SolidCraft|SolidCraft (GitHub-os AppImage)|off"
     "profile|XFCE profil visszatöltése|A saját XFCE beállításaid letöltése a GitHub-repódból (csak XFCE)|off"
-    "wxscreensaver|Képernyőkímélő: wxscreensaver|Saját Wayland képernyőkímélő a GitHub-repódból|off"
-    "terep2|Játék: Terep2|Terep2 (Godot, Linux) – Google Drive-ról|off"
+    "wxscreensaver|Képernyőkímélő: wxscreensaver|Saját Wayland képernyőkímélő a GitHub-repódból|on"
+    "terep2|Játék: Terep2|Terep2 (Godot, Linux) – Google Drive-ról|on"
     "drives|Extra meghajtók (/Games, /Download)|A /Games (ext4) és /Download (NTFS) meghajtók felvétele az fstab-ba|off"
   )
   XT=(); local xi xargs=()
@@ -672,8 +672,8 @@ build_package_list() {
         gnome-disk-utility bluez bluez-utils yad dialog ufw zram-generator
         pipewire pipewire-alsa pipewire-pulse pipewire-jack wireplumber gst-plugin-pipewire pavucontrol
         noto-fonts noto-fonts-emoji ttf-dejavu ttf-liberation
-        firefox firefox-i18n-hu keepassxc qbittorrent audacious okular fastfetch accountsservice
-        file-roller mousepad galculator adwaita-icon-theme xdg-user-dirs xorg-xrandr
+        firefox firefox-i18n-hu keepassxc qbittorrent audacious vlc okular fastfetch accountsservice
+        file-roller mousepad adwaita-icon-theme xdg-user-dirs xorg-xrandr
         hunspell-hu aspell-hu mythes-hu)
   # Sötét téma + Qt/Kvantum (XFCE és GNOME alatt)
   [[ $DE == xfce || $DE == gnome ]] && PKGS+=(materia-gtk-theme papirus-icon-theme kvantum kvantum-qt5 kvantum-theme-materia)
@@ -689,20 +689,20 @@ build_package_list() {
                   xfce4-taskmanager xfce4-terminal xfce4-notifyd xfce4-screenshooter xfce4-pulseaudio-plugin
                   xfce4-whiskermenu-plugin xfconf xfdesktop xfwm4
                   thunar thunar-archive-plugin thunar-media-tags-plugin thunar-volman
-                  ristretto parole mugshot
+                  ristretto parole mugshot galculator
                   lightdm lightdm-gtk-greeter numlockx network-manager-applet) ;;
-    gnome) PKGS+=(xorg-server gnome gdm
+    gnome) PKGS+=(xorg-server gdm
                   gnome-tweaks extension-manager dconf-editor gnome-browser-connector gnome-shell-extensions sassc ttf-jetbrains-mono ttf-fira-code
                   gnome-shell-extension-appindicator
-                  baobab decibels epiphany evolution loupe malcontent nautilus orca papers rygel
-                  showtime simple-scan snapshot sushi tecla yelp
+                  baobab evolution loupe malcontent nautilus papers
+                  snapshot sushi tecla yelp
                   gnome-backgrounds gnome-calculator gnome-calendar gnome-characters gnome-clocks
-                  gnome-color-manager gnome-connections gnome-console gnome-contacts gnome-control-center
-                  gnome-font-viewer gnome-keyring gnome-logs gnome-maps gnome-menus gnome-music
+                  gnome-color-manager gnome-console gnome-control-center
+                  gnome-font-viewer gnome-keyring gnome-logs gnome-menus
                   gnome-remote-desktop gnome-session gnome-settings-daemon gnome-shell gnome-software
-                  gnome-system-monitor gnome-text-editor gnome-user-docs gnome-user-share gnome-weather
-                  grilo-plugins gvfs-goa gvfs-onedrive xdg-desktop-portal-gnome xdg-user-dirs-gtk) ;;
-    kde)   PKGS+=(xorg-server plasma-meta sddm konsole dolphin kate ark kvantum git)
+                  gnome-system-monitor gnome-text-editor gnome-user-docs
+                  gvfs-goa gvfs-onedrive xdg-desktop-portal-gnome xdg-user-dirs-gtk) ;;
+    kde)   PKGS+=(xorg-server plasma-meta sddm konsole dolphin kate ark kvantum git galculator)
            [[ $KDELOOK == eos ]] && PKGS+=(fish fastfetch ttf-liberation qt6-svg qt6-virtualkeyboard qt6-multimedia-ffmpeg) ;;
   esac
 
@@ -933,23 +933,26 @@ install_terep2() {
   if pacman -S --needed --noconfirm python-pip >/dev/null 2>&1 \
      && python -m venv "$tmp/venv" && timeout 300 "$tmp/venv/bin/pip" -q install gdown >/dev/null 2>&1 \
      && timeout 900 "$tmp/venv/bin/gdown" --folder "https://drive.google.com/drive/folders/$gid" -O "$tmp/gd" >/dev/null 2>&1; then
-    bin=$(find "$tmp/gd" -type f -name '*.x86_64' | head -n1)
+    bin=$(find "$tmp/gd" -type f -name '*.x86_64' | sort -V | tail -n1)   # több verzió esetén a legmagasabb verziószámú
     if [[ -n $bin ]]; then
       mkdir -p /opt/terep2
       cp -rf "$(dirname "$bin")/." /opt/terep2/
       bin=/opt/terep2/$(basename "$bin")
       chmod +x "$bin" /opt/terep2/*.sh 2>/dev/null
+      local sh; sh=$(find /opt/terep2 -maxdepth 1 -type f -name '*.sh' | sort -V | tail -n1)
+      [[ -n $sh ]] && bin=$sh   # a legfrissebb .sh indító, ha van ilyen
       if [[ -z $(find /opt/terep2 -maxdepth 1 -iname '*.pcx' | head -n1) ]] \
          && curl -fsSL -o "$tmp/t.tgz" "$url"; then
         tar -xzf "$tmp/t.tgz" -C /opt/terep2 --strip-components=2 --skip-old-files --wildcards '*/terep2/*' \
           || warn "Az eredeti Terep2 adatfájlok pótlása nem sikerült."
       fi
+      local runner=''; [[ $bin == *.sh ]] && runner='bash '
       cat > /usr/share/applications/terep2.desktop <<TEOF
 [Desktop Entry]
 Type=Application
 Name=Terep2
 Comment=Terepjáró
-Exec=sh -c 'cd /opt/terep2 && exec "$bin"'
+Exec=sh -c 'cd /opt/terep2 && exec $runner"$bin"'
 Icon=applications-games
 Terminal=false
 Categories=Game;
