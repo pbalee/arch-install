@@ -30,6 +30,16 @@ A szkript csak ISO-ról, UEFI módban és rootként fut. Telepített rendszeren 
 - **Utólagos telepítés:** a `bluelight-apps` paranccsal (és menüvel) az extrák később is felrakhatók vagy törölhetők pipálós listából.
 - **QEMU/KVM tesztgép:** a `bluelight-vm` parancs UEFI-s Arch tesztgépet hoz létre (8 GB RAM, 6 vCPU, 80 GB lemez, 3D gyorsítás, NAT internet).
 
+## Artix Linux (OpenRC) változat
+
+Az `artix-install.sh` ugyanez a telepítő Artix Linux ISO-hoz, OpenRC init rendszerrel (GNOME nélkül, mert az erősen systemd-függő):
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/pbalee/arch-install/main/artix-install.sh)
+```
+
+Eltérések az Arch-os változathoz képest: `basestrap`, `fstabgen`, `artix-chroot`; OpenRC-szolgáltatások (`rc-update`); az Arch `extra` tároló az `artix-archlinux-support` csomaggal; zram helyi OpenRC-szkripttel; időszinkron `chrony`, heti `fstrim` és gyorsítótár-takarítás `cronie`-val; NVIDIA-hoz `nvidia-open-dkms`. A RustDesk rendszerszolgáltatása nem érhető el.
+
 ## Aliasok és parancsok
 
 A telepítés minden felhasználónak beállítja ezeket a rövidítéseket (`~/.bashrc`):
@@ -51,7 +61,8 @@ Egyéb parancsok: `bluelight-apps` (alkalmazások utólagos telepítése/törlé
 
 | Elem | Szerep |
 | --- | --- |
-| `install.sh` | A telepítő |
+| `install.sh` | A telepítő (Arch Linux) |
+| `artix-install.sh` | A telepítő Artix Linux / OpenRC rendszerhez |
 | `blackice/` | GRUB téma |
 | `Pictures/` | Avatar, háttérkép, menü-ikon |
 | `Winamp Skins/` | Audacious Winamp-skinek |
