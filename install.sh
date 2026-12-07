@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # =============================================================================
-#  Arch Linux automata telepítő  –  BLUELIGHT INSTALLER   (pbalee, v3.40)
+#  Arch Linux automata telepítő  –  BLUELIGHT INSTALLER   (pbalee, v3.41)
 #
 #  Indítás (Arch ISO-ról bootolva, működő hálózattal):
 #
 #     bash <(curl -fsSL https://raw.githubusercontent.com/pbalee/arch-install/main/install.sh)
 # =============================================================================
 set -uo pipefail
-SCRIPT_VERSION="v3.40"
+SCRIPT_VERSION="v3.41"
 SCRIPT_DATE="2026-12-05"
 
 ############################ BEÁLLÍTÁSOK – szabadon átírhatod ###################
@@ -339,6 +339,8 @@ ask_software() {
   for xi in "${XI[@]}"; do
     IFS='|' read -r xid xtitle xhelp xstate <<<"$xi"
     XT[$xid]=$xtitle
+    # XFCE alatt a saját profil és a képernyőkímélő alapból be van kapcsolva (e nélkül az XFCE alapkinézetű)
+    [[ $DE == xfce && ( $xid == profile || $xid == screensaver ) ]] && xstate=on
     xargs+=("$xid" "$xtitle" "$xstate" "$xhelp")
   done
   EXTRAS=$(d --separate-output --no-tags --item-help --title "Extra csomagok és szolgáltatások" \
