@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # =============================================================================
-#  Arch Linux automata telepítő  –  BLUELIGHT INSTALLER   (pbalee, v3.41)
+#  Arch Linux automata telepítő  –  BLUELIGHT INSTALLER   (pbalee, v3.42)
 #
 #  Indítás (Arch ISO-ról bootolva, működő hálózattal):
 #
 #     bash <(curl -fsSL https://raw.githubusercontent.com/pbalee/arch-install/main/install.sh)
 # =============================================================================
 set -uo pipefail
-SCRIPT_VERSION="v3.41"
+SCRIPT_VERSION="v3.42"
 SCRIPT_DATE="2026-12-05"
 
 ############################ BEÁLLÍTÁSOK – szabadon átírhatod ###################
@@ -341,6 +341,9 @@ ask_software() {
     XT[$xid]=$xtitle
     # XFCE alatt a saját profil és a képernyőkímélő alapból be van kapcsolva (e nélkül az XFCE alapkinézetű)
     [[ $DE == xfce && ( $xid == profile || $xid == screensaver ) ]] && xstate=on
+    # XFCE X11-en fut: ott az XScreenSaver kell, a Wayland-os wxscreensaver (swayidle) nem működne
+    [[ $DE == xfce && $xid == wxscreensaver ]] && xstate=off
+    [[ $DE != xfce && $xid == screensaver ]] && xstate=off
     xargs+=("$xid" "$xtitle" "$xstate" "$xhelp")
   done
   EXTRAS=$(d --separate-output --no-tags --item-help --title "Extra csomagok és szolgáltatások" \
