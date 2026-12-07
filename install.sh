@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # =============================================================================
-#  Arch Linux automata telepítő  –  BLUELIGHT INSTALLER   (pbalee, v3.39)
+#  Arch Linux automata telepítő  –  BLUELIGHT INSTALLER   (pbalee, v3.40)
 #
 #  Indítás (Arch ISO-ról bootolva, működő hálózattal):
 #
 #     bash <(curl -fsSL https://raw.githubusercontent.com/pbalee/arch-install/main/install.sh)
 # =============================================================================
 set -uo pipefail
-SCRIPT_VERSION="v3.39"
+SCRIPT_VERSION="v3.40"
 SCRIPT_DATE="2026-12-05"
 
 ############################ BEÁLLÍTÁSOK – szabadon átírhatod ###################
@@ -350,7 +350,7 @@ ask_software() {
 }
 declare -A XT=()
 has() { grep -qx "$1" <<<"$EXTRAS"; }
-need_aur() { return 0; }   # a blueberry miatt mindig van AUR-lépés
+need_aur() { return 0; }   # az aur_build üres listánál nem csinál semmit
 
 ask_disk() {
   MODE=$(menu "Lemezkezelés" "Hogyan állítsuk össze a partíciókat?" \
@@ -690,7 +690,7 @@ build_package_list() {
                   xfce4-whiskermenu-plugin xfconf xfdesktop xfwm4
                   thunar thunar-archive-plugin thunar-media-tags-plugin thunar-volman
                   ristretto parole mugshot galculator
-                  lightdm lightdm-gtk-greeter numlockx network-manager-applet) ;;
+                  lightdm lightdm-gtk-greeter numlockx blueman network-manager-applet) ;;
     gnome) PKGS+=(xorg-server gdm
                   gnome-tweaks extension-manager dconf-editor gnome-browser-connector gnome-shell-extensions sassc ttf-jetbrains-mono ttf-fira-code
                   gnome-shell-extension-appindicator
@@ -1230,7 +1230,7 @@ set -u
 source /root/install.env
 export GIT_HTTP_LOW_SPEED_LIMIT=1000 GIT_HTTP_LOW_SPEED_TIME=60   # 60 mp-nél tovább tartó leállt letöltés megszakad
 has() { grep -qx "$1" <<<"$I_EXTRAS"; }
-need_aur() { return 0; }   # a blueberry miatt mindig van AUR-lépés
+need_aur() { return 0; }   # az aur_build üres listánál nem csinál semmit
 case ${I_DARK:-none} in
   arc)     GTK_THEME=Arc-Dark;      WM_THEME=Arc-Dark;      KV_THEME=KvArcDark ;;
   materia) GTK_THEME=Materia-dark;  WM_THEME=Materia-dark;  KV_THEME=MateriaDark ;;
@@ -1556,7 +1556,6 @@ EOF
 
 aur_build() {
   local pkgs=()
-  pkgs+=(blueberry)
   has aur      && pkgs+=(yay-bin)
   has chrome   && pkgs+=(google-chrome)
   has rustdesk && pkgs+=(rustdesk-bin)
