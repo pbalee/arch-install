@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # =============================================================================
-#  Artix Linux (OpenRC) automata telepítő  –  BLUELIGHT INSTALLER   (pbalee, v3.39-artix)
+#  Artix Linux (OpenRC) automata telepítő  –  BLUELIGHT INSTALLER   (pbalee, v3.42-artix)
 #
 #  Indítás (Arch ISO-ról bootolva, működő hálózattal):
 #
 #     bash <(curl -fsSL https://raw.githubusercontent.com/pbalee/arch-install/main/install.sh)
 # =============================================================================
 set -uo pipefail
-SCRIPT_VERSION="v3.39-artix"
+SCRIPT_VERSION="v3.42-artix"
 SCRIPT_DATE="2026-12-05"
 
 ############################ BEÁLLÍTÁSOK – szabadon átírhatod ###################
@@ -282,7 +282,7 @@ ask_software() {
 
   GPU=$(menu "Videókártya" "Milyen grafikus kártya van a gépben?" \
       other  "Egyéb / alap (nincs extra driver)" \
-      nvidia "NVIDIA (nvidia-open-dkms, RTX 20xx / GTX 16xx és újabb)" \
+      nvidia "NVIDIA (nvidia-open, RTX 20xx / GTX 16xx és újabb)" \
       amd    "AMD (mesa + vulkan-radeon)" \
       intel  "Intel (mesa + vulkan-intel + media driver)") || cancel
 
@@ -335,6 +335,11 @@ ask_software() {
   for xi in "${XI[@]}"; do
     IFS='|' read -r xid xtitle xhelp xstate <<<"$xi"
     XT[$xid]=$xtitle
+    # XFCE alatt a saját profil és a képernyőkímélő alapból be van kapcsolva (e nélkül az XFCE alapkinézetű)
+    [[ $DE == xfce && ( $xid == profile || $xid == screensaver ) ]] && xstate=on
+    # XFCE X11-en fut: ott az XScreenSaver kell, a Wayland-os wxscreensaver (swayidle) nem működne
+    [[ $DE == xfce && $xid == wxscreensaver ]] && xstate=off
+    [[ $DE != xfce && $xid == screensaver ]] && xstate=off
     xargs+=("$xid" "$xtitle" "$xstate" "$xhelp")
   done
   EXTRAS=$(d --separate-output --no-tags --item-help --title "Extra csomagok és szolgáltatások" \
@@ -346,7 +351,7 @@ ask_software() {
 }
 declare -A XT=()
 has() { grep -qx "$1" <<<"$EXTRAS"; }
-need_aur() { return 0; }   # a blueberry miatt mindig van AUR-lépés
+need_aur() { return 0; }   # az aur_build üres listánál nem csinál semmit
 
 ask_disk() {
   MODE=$(menu "Lemezkezelés" "Hogyan állítsuk össze a partíciókat?" \
@@ -686,7 +691,7 @@ build_package_list() {
                   xfce4-whiskermenu-plugin xfconf xfdesktop xfwm4
                   thunar thunar-archive-plugin thunar-media-tags-plugin thunar-volman
                   ristretto parole mugshot galculator
-                  lightdm lightdm-openrc lightdm-gtk-greeter numlockx network-manager-applet) ;;
+                  lightdm lightdm-openrc lightdm-gtk-greeter numlockx blueman network-manager-applet) ;;
     gnome) PKGS+=(xorg-server gdm
                   gnome-tweaks extension-manager dconf-editor gnome-browser-connector gnome-shell-extensions sassc ttf-jetbrains-mono ttf-fira-code
                   gnome-shell-extension-appindicator
@@ -703,7 +708,7 @@ build_package_list() {
   esac
 
   case $GPU in
-    nvidia) PKGS+=(nvidia-open-dkms dkms nvidia-settings nvidia-utils lib32-nvidia-utils opencl-nvidia libva-nvidia-driver) ;;
+    nvidia) PKGS+=(nvidia-open nvidia-settings nvidia-utils lib32-nvidia-utils opencl-nvidia libva-nvidia-driver) ;;
     amd)    PKGS+=(mesa lib32-mesa vulkan-radeon lib32-vulkan-radeon libva-mesa-driver) ;;
     intel)  PKGS+=(mesa lib32-mesa intel-media-driver vulkan-intel lib32-vulkan-intel) ;;
     other)  has gaming && PKGS+=(mesa lib32-mesa vulkan-swrast lib32-vulkan-swrast) ;;
@@ -1228,7 +1233,7 @@ set -u
 source /root/install.env
 export GIT_HTTP_LOW_SPEED_LIMIT=1000 GIT_HTTP_LOW_SPEED_TIME=60   # 60 mp-nél tovább tartó leállt letöltés megszakad
 has() { grep -qx "$1" <<<"$I_EXTRAS"; }
-need_aur() { return 0; }   # a blueberry miatt mindig van AUR-lépés
+need_aur() { return 0; }   # az aur_build üres listánál nem csinál semmit
 case ${I_DARK:-none} in
   arc)     GTK_THEME=Arc-Dark;      WM_THEME=Arc-Dark;      KV_THEME=KvArcDark ;;
   materia) GTK_THEME=Materia-dark;  WM_THEME=Materia-dark;  KV_THEME=MateriaDark ;;
@@ -1564,7 +1569,6 @@ ZRAMEOF
 
 aur_build() {
   local pkgs=()
-  pkgs+=(blueberry)
   has aur      && pkgs+=(yay-bin)
   has chrome   && pkgs+=(google-chrome)
   has rustdesk && pkgs+=(rustdesk-bin)
