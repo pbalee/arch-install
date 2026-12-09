@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # =============================================================================
-#  Arch Linux automata telepítő  –  BLUELIGHT INSTALLER   (pbalee, v3.42)
+#  Arch Linux automata telepítő  –  BLUELIGHT INSTALLER   (pbalee, v3.43)
 #
 #  Indítás (Arch ISO-ról bootolva, működő hálózattal):
 #
 #     bash <(curl -fsSL https://raw.githubusercontent.com/pbalee/arch-install/main/install.sh)
 # =============================================================================
 set -uo pipefail
-SCRIPT_VERSION="v3.42"
-SCRIPT_DATE="2026-12-05"
+SCRIPT_VERSION="v3.43"
+SCRIPT_DATE="2026-12-09"
 
 ############################ BEÁLLÍTÁSOK – szabadon átírhatod ###################
 GH_USER="pbalee"
@@ -314,6 +314,7 @@ ask_software() {
   XI=(
     "office|Irodai csomag: LibreOffice|LibreOffice (szövegszerkesztő, táblázat, bemutató) + magyar nyelvi csomagok|on"
     "gaming|Játékok: Steam, Lutris, Wine|Steam, Lutris, Wine (+Mono/Gecko), GameMode, Gamescope, MangoHud, ProtonUp-Qt|on"
+    "printer|Nyomtató: HP LaserJet M1005 MFP|CUPS + HPLIP (+plugin), SANE, Simple Scan; a nyomtató beállítása (hp-setup) az első belépéskor|on"
     "kvm|Virtuális gépek: QEMU/KVM|QEMU/KVM + virt-manager + libvirt + bluelight-vm parancs (kész Arch tesztgép)|off"
     "vbox|Virtuális gépek: VirtualBox|VirtualBox + DKMS modulok (a QEMU/KVM helyett vagy mellett)|off"
     "aur|AUR segéd: yay|yay (AUR csomagok kezelése parancssorból)|on"
@@ -724,6 +725,7 @@ build_package_list() {
                         lib32-freetype2 lib32-gnutls lib32-libglvnd lib32-vulkan-icd-loader)
   has vbox    && PKGS+=(virtualbox virtualbox-host-dkms)
   has kvm     && PKGS+=(qemu-desktop libvirt edk2-ovmf virt-manager virt-install dnsmasq libosinfo swtpm)
+  has printer && PKGS+=(cups hplip system-config-printer sane simple-scan)
   has freecad && PKGS+=(freecad)
   has solidcraft && PKGS+=(fuse2 fuse3)
   has flatpak && PKGS+=(flatpak)
@@ -1056,6 +1058,41 @@ VMEOF
   chmod 755 /usr/local/bin/bluelight-vm
 }
 
+# Nyomtató (HP LaserJet M1005 MFP és más HP-k): CUPS szolgáltatás, csoportok, beállító parancs és első belépéskori kérdés
+setup_printer() {
+  local p_live=0 g h="/home/$I_USER"
+  [[ -d /run/systemd/system ]] && p_live=1
+  say "Nyomtató beállítása (CUPS + HPLIP)"
+  for g in lp scanner; do getent group "$g" >/dev/null && usermod -aG "$g" "$I_USER" 2>/dev/null; done
+  if (( p_live )); then systemctl enable --now cups.service >/dev/null 2>&1 || warn "A CUPS szolgáltatás indítása nem sikerült."
+  else systemctl enable cups.service >/dev/null 2>&1 || warn "A CUPS szolgáltatás engedélyezése nem sikerült."; fi
+  cat > /usr/local/bin/bluelight-printer <<'PRNEOF'
+#!/usr/bin/env bash
+# HP nyomtató beállítása (hp-setup). Terminálon kívül magát egy terminálban indítja újra.
+if [[ ! -t 0 ]]; then
+  for t in xfce4-terminal konsole kgx gnome-terminal; do
+    command -v "$t" >/dev/null || continue
+    case $t in xfce4-terminal) exec "$t" -x "$0" ;; konsole) exec "$t" -e "$0" ;; *) exec "$t" -- "$0" ;; esac
+  done
+  exit 1
+fi
+AUTO="$HOME/.config/autostart/bluelight-printer-first.desktop"
+echo "HP nyomtató beállítása. Csatlakoztasd a nyomtatót USB-n, és kapcsold be."
+read -rp "Enter = folytatás, n = kihagyás: " a
+[[ $a == n ]] && { rm -f "$AUTO"; exit 0; }
+systemctl is-active --quiet cups || sudo systemctl enable --now cups.service
+if sudo hp-setup -i; then rm -f "$AUTO"; fi
+read -rp "Enter a kilépéshez..." _
+PRNEOF
+  chmod 755 /usr/local/bin/bluelight-printer
+  printf '[Desktop Entry]\nType=Application\nName=Nyomtató beállítása (HP)\nExec=/usr/local/bin/bluelight-printer\nIcon=printer\nCategories=Settings;HardwareSettings;\n' > /usr/share/applications/bluelight-printer.desktop
+  if (( ! p_live )); then
+    mkdir -p "$h/.config/autostart"
+    printf '[Desktop Entry]\nType=Application\nName=Nyomtató beállítása (első belépés)\nExec=/usr/local/bin/bluelight-printer\n' > "$h/.config/autostart/bluelight-printer-first.desktop"
+    chown -R "$I_USER:$I_USER" "$h/.config/autostart" 2>/dev/null
+  fi
+}
+
 BLLIB
   cat > /mnt/usr/local/bin/bluelight-apps <<'BLAPPS'
 #!/usr/bin/env bash
@@ -1078,7 +1115,7 @@ I_USER=${SUDO_USER:-${USER:-root}}
 source "$LIB"
 
 # Elemek (a megjelenítés sorrendje)
-IDS=(libreoffice gaming kvm vbox chrome brave rustdesk media video freecad solidcraft godot androidsdk ollama flatpak wxscreensaver terep2)
+IDS=(libreoffice gaming printer kvm vbox chrome brave rustdesk media video freecad solidcraft godot androidsdk ollama flatpak wxscreensaver terep2)
 
 # def <id>  ->  LABEL, PAC (pacman), AUR (AUR), CHECK (csomagnév vagy /útvonal), POST (telepítés után), UNPOST (eltávolítás előtt)
 def() {
@@ -1092,6 +1129,8 @@ def() {
       AUR=(python-inputs python-steam protonup-qt); CHECK=steam ;;
     vbox) LABEL="VirtualBox (host + dkms)"
       PAC=(linux-headers virtualbox virtualbox-host-dkms); CHECK=virtualbox; POST=post_vbox ;;
+    printer) LABEL="Nyomtató: HP LaserJet M1005 MFP (CUPS + HPLIP)"
+      PAC=(cups hplip system-config-printer sane simple-scan); AUR=(hplip-plugin); CHECK=hplip; POST=setup_printer ;;
     kvm) LABEL="Virtuális gépek: QEMU/KVM + virt-manager (libvirt)"
       PAC=(qemu-desktop libvirt edk2-ovmf virt-manager virt-install dnsmasq libosinfo swtpm); CHECK=virt-manager; POST=setup_kvm ;;
     chrome) LABEL="Google Chrome (AUR)"; AUR=(google-chrome); CHECK=google-chrome ;;
@@ -1424,7 +1463,7 @@ FFEOF
   echo '%wheel ALL=(ALL:ALL) ALL' > /etc/sudoers.d/10-wheel
   chmod 440 /etc/sudoers.d/10-wheel
   local groups="" g
-  for g in wheel storage power input video audio optical libvirt vboxusers uucp; do
+  for g in wheel storage power input video audio optical libvirt vboxusers uucp lp scanner; do
     getent group "$g" >/dev/null && groups+="${groups:+,}$g"
   done
   # Meglévő /home esetén a régi tulajdonos UID/GID-jét használjuk, hogy a fájlok "sajátok" maradjanak
@@ -1453,6 +1492,7 @@ EOF
   systemctl enable NetworkManager bluetooth fstrim.timer paccache.timer systemd-timesyncd reflector.timer
   has samba && systemctl enable smb nmb
   has kvm && setup_kvm
+  has printer && setup_printer
   # Tűzfal (ufw): bejövő tiltva, kimenő engedve; Samba portjai nyitva, ha be van pipálva
   if [[ -f /etc/ufw/ufw.conf ]]; then
     sed -i 's/^ENABLED=.*/ENABLED=yes/' /etc/ufw/ufw.conf
@@ -1563,6 +1603,7 @@ aur_build() {
   local pkgs=()
   has aur      && pkgs+=(yay-bin)
   has chrome   && pkgs+=(google-chrome)
+  has printer  && pkgs+=(hplip-plugin)
   has rustdesk && pkgs+=(rustdesk-bin)
   has glava    && pkgs+=(glava)
   has glava && [[ $I_DE == xfce ]] && pkgs+=(ksuperkey)
@@ -2570,7 +2611,10 @@ finish() {
   swapoff -a 2>/dev/null || true
   clear
   printf '%s=== A telepítés elkészült!  (időtartam: %s) ===%s\n  Teljes napló:        /var/log/arch-install.log\n  Hibák, kihagyások:   /var/log/arch-install-warnings.txt\n\n' "$GRN" "$dur" "$RST"
-  if yn "Kész" "A telepítés időtartama: $dur\n\nIndítsuk újra a gépet?\n\n(Ne felejtsd el kihúzni a telepítő USB-t.)"; then
+  printf '\a'
+  dialog --colors --backtitle "$BACKTITLE" --title "KÉSZ" --ok-label "Rendben" \
+    --msgbox "\Z2\ZbA telepítés elkészült!\Zn  (időtartam: $dur)\n\n\Z1\ZbHÚZD KI A TELEPÍTŐ PENDRIVE-OT,\Zn majd indítsd újra a gépet." 10 56
+  if yn "Újraindítás" "Kihúztad a telepítő pendrive-ot?\n\nIndítsuk újra a gépet most?"; then
     reboot
   fi
 }

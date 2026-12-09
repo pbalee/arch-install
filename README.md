@@ -73,3 +73,16 @@ Egyéb parancsok: `bluelight-apps` (alkalmazások utólagos telepítése/törlé
 - A témák és néhány eszköz GitHubról vagy AUR-ból töltődik le rögzített verzió nélkül, ezért egy távoli változás elronthat egy lépést. A hibák nem állítják meg a telepítést, a végén figyelmeztetésként jelennek meg.
 - Lemeztitkosítás és btrfs pillanatképek nincsenek benne.
 - A szkript verziója és dátuma a nyitó képernyőn látszik.
+
+## Nyomtató (HP LaserJet M1005 MFP)
+
+Alapból kijelölt opció: CUPS + HPLIP (+ AUR `hplip-plugin`), SANE, Simple Scan. Az első belépéskor a `bluelight-printer` elindítja a `hp-setup -i`-t; később a menüből is: „Nyomtató beállítása (HP)”.
+
+Telepített rendszeren kézzel:
+
+```
+sudo pacman -S --needed cups hplip system-config-printer sane simple-scan
+sudo systemctl enable --now cups.service
+yay -S hplip-plugin
+sudo hp-setup -i
+```
