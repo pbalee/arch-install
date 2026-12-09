@@ -7,7 +7,7 @@
 #     bash <(curl -fsSL https://raw.githubusercontent.com/pbalee/arch-install/main/install.sh)
 # =============================================================================
 set -uo pipefail
-SCRIPT_VERSION="v3.48"
+SCRIPT_VERSION="v3.49"
 SCRIPT_DATE="2026-12-09"
 
 ############################ BEÁLLÍTÁSOK – szabadon átírhatod ###################
@@ -317,25 +317,25 @@ ask_software() {
     "gaming|Játékok: Steam, Lutris, Wine|Steam, Lutris, Wine (+Mono/Gecko), GameMode, Gamescope, MangoHud, ProtonUp-Qt|on"
     "printer|Nyomtató: HP LaserJet M1005 MFP|CUPS + HPLIP (+plugin), SANE, Simple Scan; a nyomtató beállítása (hp-setup) az első belépéskor|on"
     "kvm|Virtuális gépek: QEMU/KVM|QEMU/KVM + virt-manager + libvirt + bluelight-vm parancs (kész Arch tesztgép)|off"
-    "vbox|Virtuális gépek: VirtualBox|VirtualBox + DKMS modulok (a QEMU/KVM helyett vagy mellett)|off"
+    "vbox|Virtuális gépek: VirtualBox|VirtualBox + DKMS modulok (a QEMU/KVM helyett vagy mellett)|on"
     "aur|AUR segéd: yay|yay (AUR csomagok kezelése parancssorból)|on"
-    "rustdesk|Távoli asztal: RustDesk|RustDesk (AUR) + rendszerszolgáltatás; Plasma/Wayland alatt instabil lehet|off"
+    "rustdesk|Távoli asztal: RustDesk|RustDesk (AUR) + rendszerszolgáltatás; Plasma/Wayland alatt instabil lehet|on"
     "glava|Hangvizualizáló: GLava|GLava az asztalon (AUR); XFCE-nél ksuperkey-jel|on"
     "screensaver|Képernyőkímélő: XScreenSaver (XFCE)|XScreenSaver GL Matrix, 10 perc után indul, energiagazdálkodás kikapcsolva|off"
-    "flatpak|Flatpak + Flathub|Flatpak támogatás és a Flathub tároló|off"
-    "samba|Fájlmegosztás: Samba|Samba (WORKGROUP) + tűzfalnyitás a 137-139, 445 portokon|off"
-    "media|Média eszközök|yt-dlp, ffmpeg, GStreamer kodekek, Drawing|off"
-    "video|Videó: Kdenlive, Shotcut, OBS|Kdenlive, Shotcut, OBS Studio, LosslessCut, Screenkey|off"
+    "flatpak|Flatpak + Flathub|Flatpak támogatás és a Flathub tároló|on"
+    "samba|Fájlmegosztás: Samba|Samba (WORKGROUP) + tűzfalnyitás a 137-139, 445 portokon|on"
+    "media|Média eszközök|yt-dlp, ffmpeg, GStreamer kodekek, Drawing|on"
+    "video|Videó: Kdenlive, Shotcut, OBS|Kdenlive, Shotcut, OBS Studio, LosslessCut, Screenkey|on"
     "freecad|CAD: FreeCAD|FreeCAD|off"
     "devtools|Fejlesztés: Godot + Android SDK|Godot (+Mono), JDK 17, Android SDK/NDK, adb (exporthoz)|off"
     "ollama|Helyi AI: Ollama|Ollama (NVIDIA-nál CUDA-val) – nagy letöltés|off"
-    "chrome|Böngésző: Google Chrome|Google Chrome (AUR)|off"
+    "chrome|Böngésző: Google Chrome|Google Chrome (AUR)|on"
     "brave|Böngésző: Brave|Brave (AUR)|off"
     "solidcraft|CAD: SolidCraft|SolidCraft (GitHub-os AppImage)|off"
     "profile|XFCE profil visszatöltése|A saját XFCE beállításaid letöltése a GitHub-repódból (csak XFCE)|off"
     "wxscreensaver|Képernyőkímélő: wxscreensaver|Saját Wayland képernyőkímélő a GitHub-repódból|on"
     "terep2|Játék: Terep2|Terep2 (Godot, Linux) – Google Drive-ról|on"
-    "drives|Extra meghajtók (/Games, /Download)|A /Games (ext4) és /Download (NTFS) meghajtók felvétele az fstab-ba|off"
+    "drives|Extra meghajtók (/Games, /Download)|A /Games (ext4) és /Download (NTFS) meghajtók felvétele az fstab-ba|on"
   )
   XT=(); local xi xargs=()
   for xi in "${XI[@]}"; do
