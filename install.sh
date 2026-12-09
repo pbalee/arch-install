@@ -7,7 +7,7 @@
 #     bash <(curl -fsSL https://raw.githubusercontent.com/pbalee/arch-install/main/install.sh)
 # =============================================================================
 set -uo pipefail
-SCRIPT_VERSION="v3.49"
+SCRIPT_VERSION="v3.50"
 SCRIPT_DATE="2026-12-09"
 
 ############################ BEÁLLÍTÁSOK – szabadon átírhatod ###################
@@ -1072,6 +1072,10 @@ VMEOF
 }
 
 # Nyomtató (HP LaserJet M1005 MFP és más HP-k): CUPS szolgáltatás, csoportok, beállító parancs és első belépéskori kérdés
+hplip_state_sync() {   # a plugin-állapot verziója egyezzen a hplip-pel (az AUR-plugin lemaradhat; különben a hp-setup letölteni próbálja és megakad)
+  local hv; hv=$(pacman -Q hplip 2>/dev/null | sed -E 's/^hplip ([0-9]+:)?([^-]+)-.*/\2/')
+  [[ -n $hv && -f /var/lib/hp/hplip.state ]] &&  sed -i "s/^version *=.*/version = $hv/" /var/lib/hp/hplip.state
+}
 setup_printer() {
   local p_live=0 g h="/home/$I_USER"
   [[ -d /run/systemd/system ]] && p_live=1
@@ -1094,9 +1098,13 @@ echo "HP nyomtató beállítása. Csatlakoztasd a nyomtatót USB-n, és kapcsold
 read -rp "Enter = folytatás, n = kihagyás: " a
 [[ $a == n ]] && { rm -f "$AUTO"; exit 0; }
 systemctl is-active --quiet cups || sudo systemctl enable --now cups.service
+# A plugin-állapot verziója egyezzen a hplip-pel (az AUR-plugin lemaradhat; különben a hp-setup letölteni próbálja és megakad)
+hv=$(pacman -Q hplip 2>/dev/null | sed -E 's/^hplip ([0-9]+:)?([^-]+)-.*/\2/')
+[[ -n $hv && -f /var/lib/hp/hplip.state ]] && sudo sed -i "s/^version *=.*/version = $hv/" /var/lib/hp/hplip.state
 if sudo hp-setup -i; then rm -f "$AUTO"; fi
 read -rp "Enter a kilépéshez..." _
 PRNEOF
+  hplip_state_sync
   chmod 755 /usr/local/bin/bluelight-printer
   printf '[Desktop Entry]\nType=Application\nName=Nyomtató beállítása (HP)\nExec=/usr/local/bin/bluelight-printer\nIcon=printer\nCategories=Settings;HardwareSettings;\n' > /usr/share/applications/bluelight-printer.desktop
   if (( ! p_live )); then
