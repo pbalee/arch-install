@@ -7,7 +7,7 @@
 #     bash <(curl -fsSL https://raw.githubusercontent.com/pbalee/arch-install/main/install.sh)
 # =============================================================================
 set -uo pipefail
-SCRIPT_VERSION="v3.47"
+SCRIPT_VERSION="v3.48"
 SCRIPT_DATE="2026-12-09"
 
 ############################ BEÁLLÍTÁSOK – szabadon átírhatod ###################
@@ -866,9 +866,14 @@ aur_install() {
   for pkg in "$@"; do
     say "AUR: $pkg"
     if command -v yay >/dev/null 2>&1; then
-      runuser -l builder -c "$AURENV timeout 5400 yay -S --noconfirm --needed --answerdiff None --answerclean None --answeredit None --answerupgrade None --removemake $pkg" \
-        || runuser -l builder -c "$AURENV timeout 5400 yay -S --noconfirm --needed --answerdiff None --answerclean None --answeredit None --answerupgrade None --removemake $pkg" \
-        || warn "AUR-csomag nem települt: $pkg"
+      # Átmeneti hálózati/GitHub (503) hibáknál többször, szünettel próbálkozunk; a figyelmeztetés csak akkor jön, ha a csomag végül sincs fent
+      local try ok=0
+      for try in 1 2 3; do
+        runuser -l builder -c "$AURENV timeout 5400 yay -S --noconfirm --needed --answerdiff None --answerclean None --answeredit None --answerupgrade None --removemake $pkg" && { ok=1; break; }
+        pacman -Q "$pkg" >/dev/null 2>&1 && { ok=1; break; }
+        (( try < 3 )) && { echo "  (újrapróbálom 20 mp múlva: $pkg, $try/3)"; sleep 20; }
+      done
+      (( ok )) || pacman -Q "$pkg" >/dev/null 2>&1 || warn "AUR-csomag nem települt: $pkg"
     else
       runuser -l builder -c "$AURENV rm -rf /tmp/$pkg && cd /tmp && timeout 180 git clone https://aur.archlinux.org/$pkg.git && cd $pkg && makepkg -si --noconfirm" || warn "AUR-csomag nem települt: $pkg"
     fi
@@ -1136,7 +1141,7 @@ def() {
     gaming) LABEL="Játék: Steam, Lutris, Wine, GameMode, ProtonUp-Qt"
       PAC=(steam lutris gamemode lib32-gamemode gamescope mangohud wine wine-gecko wine-mono
            lib32-freetype2 lib32-gnutls lib32-libglvnd lib32-vulkan-icd-loader)
-      AUR=(python-inputs python-steam protonup-qt); CHECK=steam ;;
+      AUR=(python-inputs protonup-qt); CHECK=steam ;;
     vbox) LABEL="VirtualBox (host + dkms)"
       PAC=(linux-headers virtualbox virtualbox-host-dkms); CHECK=virtualbox; POST=post_vbox ;;
     printer) LABEL="Nyomtató: HP LaserJet M1005 MFP (CUPS + HPLIP)"
@@ -1684,7 +1689,7 @@ aur_build() {
   has brave    && pkgs+=(brave-bin)
   has video    && pkgs+=(losslesscut-bin)
   # ProtonUp-Qt: előbb a Python-függőségei (AUR), ez a sorrend számít
-  has gaming   && pkgs+=(python-inputs python-steam protonup-qt)
+  has gaming   && pkgs+=(python-inputs protonup-qt)   # a python-steam a protonup-qt függőségeként települ
   # Android SDK: az "android-sdk" az alap, a másik kettő ráépül
   has devtools && pkgs+=(android-sdk android-sdk-platform-tools android-sdk-build-tools android-sdk-cmdline-tools-latest)
   # GNOME: Rewaita (téma-színezés) + modern ikontéma
