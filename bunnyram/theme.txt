@@ -47,7 +47,7 @@ terminal-border: "0"
 + progress_bar {
     id = "__timeout__"
     left = 19%
-    top = 74.4%
+    top = 74%
     width = 25%
     height = 10
     show_text = false
@@ -58,8 +58,8 @@ terminal-border: "0"
 # ── countdown readout ─────────────────────────────────────────
 + label {
     id = "__timeout__"
-    left = 9.4%
-    top = 80.5%
+    left = 9%
+    top = 80%
     width = 27%
     align = "center"
     font = "Blackice Term Regular 14"
