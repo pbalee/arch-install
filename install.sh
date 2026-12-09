@@ -7,7 +7,7 @@
 #     bash <(curl -fsSL https://raw.githubusercontent.com/pbalee/arch-install/main/install.sh)
 # =============================================================================
 set -uo pipefail
-SCRIPT_VERSION="v3.43"
+SCRIPT_VERSION="v3.44"
 SCRIPT_DATE="2026-12-09"
 
 ############################ BEÁLLÍTÁSOK – szabadon átírhatod ###################
@@ -128,7 +128,7 @@ ART
     "B L U E L I G H T   ::   A R C H   I N S T A L L E R"
     "[ Customized by pbalee ]"
     ""
-    "Arch Linux Automata Telepítő  |  Blackice GRUB  |  UEFI"
+    "Arch Linux Automata Telepítő  |  Blackice / Bunnyram GRUB  |  UEFI"
     "${SCRIPT_VERSION}  ·  ${SCRIPT_DATE}"
     ""
     "Nyomj Entert a folytatáshoz..."
@@ -292,6 +292,7 @@ ask_software() {
 
   GRUBTHEME=$(menu "GRUB téma" "Melyik GRUB témát használjuk?" \
       blackice    "Blackice (a saját GitHub-repódból)" \
+      bunnyram    "Bunnyram (a saját GitHub-repódból, szerverszobás háttér)" \
       none        "Nincs téma (alap GRUB)") || cancel
 
   KDELOOK=modern
@@ -1556,17 +1557,18 @@ EOF
     sed -i -E 's|^(GRUB_TERMINAL(_OUTPUT)?=.*console.*)|#\1|' /etc/default/grub
   }
   case $I_GRUBTHEME in
-    blackice)
-      say "Blackice GRUB téma telepítése GitHubról"
+    blackice|bunnyram)
+      local gt=$I_GRUBTHEME
+      say "GRUB téma ($gt) telepítése GitHubról"
       if curl -fsSL -o /tmp/repo.tar.gz "https://github.com/${I_GH_USER}/${I_GH_REPO}/archive/refs/heads/${I_GH_BRANCH}.tar.gz" \
          && tar -xzf /tmp/repo.tar.gz -C /tmp; then
         local extracted_dir="/tmp/${I_GH_REPO}-${I_GH_BRANCH}"
-        if [[ -f "$extracted_dir/blackice/theme.txt" ]]; then
-          rm -rf "$grub_dir/themes/blackice"
-          cp -r "$extracted_dir/blackice" "$grub_dir/themes/blackice"
-          grub_theme_on blackice
+        if [[ -f "$extracted_dir/$gt/theme.txt" ]]; then
+          rm -rf "$grub_dir/themes/$gt"
+          cp -r "$extracted_dir/$gt" "$grub_dir/themes/$gt"
+          grub_theme_on "$gt"
         else
-          warn "A repóban nincs blackice/theme.txt, téma nélkül folytatom."
+          warn "A repóban nincs $gt/theme.txt, téma nélkül folytatom."
         fi
       else
         warn "A GRUB téma letöltése nem sikerült, téma nélkül folytatom."

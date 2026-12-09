@@ -64,6 +64,7 @@ Egyéb parancsok: `bluelight-apps` (alkalmazások utólagos telepítése/törlé
 | `install.sh` | A telepítő (Arch Linux) |
 | `artix-install.sh` | A telepítő Artix Linux / OpenRC rendszerhez |
 | `blackice/` | GRUB téma |
+| `bunnyram/` | GRUB téma (szerverszobás háttér, a blackice alapján) |
 | `Pictures/` | Avatar, háttérkép, menü-ikon |
 | `Winamp Skins/` | Audacious Winamp-skinek |
 | `xfce-backup.tar.gz` | XFCE profil, `gnome-backup.txt`: GNOME beállítások (dconf) |
