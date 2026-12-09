@@ -7,7 +7,7 @@
 #     bash <(curl -fsSL https://raw.githubusercontent.com/pbalee/arch-install/main/install.sh)
 # =============================================================================
 set -uo pipefail
-SCRIPT_VERSION="v3.46"
+SCRIPT_VERSION="v3.47"
 SCRIPT_DATE="2026-12-09"
 
 ############################ BEÁLLÍTÁSOK – szabadon átírhatod ###################
@@ -2686,11 +2686,23 @@ finish() {
   clear
   printf '%s=== A telepítés elkészült!  (időtartam: %s) ===%s\n  Teljes napló:        /var/log/arch-install.log\n  Hibák, kihagyások:   /var/log/arch-install-warnings.txt\n\n' "$GRN" "$dur" "$RST"
   printf '\a'
-  dialog --colors --backtitle "$BACKTITLE" --title "KÉSZ" --ok-label "Rendben" \
-    --msgbox "\Z2\ZbA telepítés elkészült!\Zn  (időtartam: $dur)\n\n\Z1\ZbHÚZD KI A TELEPÍTŐ PENDRIVE-OT,\Zn majd indítsd újra a gépet." 10 56
-  if yn "Újraindítás" "Kihúztad a telepítő pendrive-ot?\n\nIndítsuk újra a gépet most?"; then
+  local usb_txt="\Z1\ZbHÚZD KI A TELEPÍTŐ PENDRIVE-OT,\Zn majd indítsd újra a gépet."
+  (( ${USB_ASKED:-0} )) && usb_txt="A pendrive-ot már kihúztad.\n\nIndítsuk újra a gépet most?"
+  (( ${USB_ASKED:-0} )) || usb_txt+="\n\n(Ha a pendrive bent volt a telepítés alatt, a GRUB-menüben megjelenhet egy felesleges bejegyzés róla;\n a pendrive nélkül futtatott \Zbsudo grub-mkconfig -o /boot/grub/grub.cfg\Zn eltünteti.)"
+  if dialog --colors --backtitle "$BACKTITLE" --title "KÉSZ" --yes-label "Újraindítás" --no-label "Kilépés" \
+       --yesno "\Z2\ZbA telepítés elkészült!\Zn  (időtartam: $dur)\n\n$usb_txt" 14 70; then
     reboot
   fi
+}
+
+# A pendrive a memóriába töltött élő rendszernél már a telepítés ELŐTT kihúzható (az os-prober így nem veszi fel a menübe)
+usb_notice() {
+  USB_ASKED=0
+  [[ -e /run/archiso/copytoram ]] || return 0
+  printf '\a'
+  dialog --colors --backtitle "$BACKTITLE" --title "Pendrive" --ok-label "Kihúztam, mehet" \
+    --msgbox "Az élő rendszer a memóriából fut, a telepítő pendrive-ra már nincs szükség.\n\n\Z1\ZbHÚZD KI A PENDRIVE-OT MOST,\Zn és utána nyomj Entert.\n\n(Így az os-prober sem teszi fel a GRUB-menübe.)" 12 66
+  USB_ASKED=1
 }
 
 main() {
@@ -2704,6 +2716,7 @@ main() {
   ask_software
   ask_disk
   confirm_all
+  usb_notice
   INSTALL_START=$SECONDS   # az utolsó megerősítés (Enter) pillanata
   prog_init
   pbar 2 "Lemezek előkészítése"
