@@ -87,3 +87,7 @@ sudo systemctl enable --now cups.service
 yay -S hplip-plugin
 sudo hp-setup -i
 ```
+
+## GRUB téma utólag
+
+A `bluelight-apps` listájában a **GRUB téma** gomb (vagy `bluelight-apps --grub`, illetve a menüben a „GRUB téma váltása”) átváltja a rendszerindító menü témáját: Blackice / Bunnyram / nincs. A téma a repóból töltődik le, a GRUB konfigja újraíródik.

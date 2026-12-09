@@ -7,7 +7,7 @@
 #     bash <(curl -fsSL https://raw.githubusercontent.com/pbalee/arch-install/main/install.sh)
 # =============================================================================
 set -uo pipefail
-SCRIPT_VERSION="v3.45"
+SCRIPT_VERSION="v3.46"
 SCRIPT_DATE="2026-12-09"
 
 ############################ BEÁLLÍTÁSOK – szabadon átírhatod ###################
@@ -1107,6 +1107,7 @@ BLLIB
 # bluelight-apps – alkalmazások utólagos telepítése és eltávolítása pipálós listával
 #   bluelight-apps                terminálos (dialog) pipálós lista; magától kér sudo jelszót
 #   bluelight-apps --list         az elemek és állapotuk kiírása
+#   bluelight-apps --grub         GRUB téma váltása (blackice / bunnyram / nincs); a listában a "GRUB téma" gomb is ezt nyitja
 #   bluelight-apps --apply --user NÉV --install "id id" --remove "id id"   (root; ezt hívja a program)
 set -u
 LIB=/usr/local/lib/bluelight/lib.sh
@@ -1117,6 +1118,7 @@ has()  { tr " " "\n" <<<"$SELECTED" | grep -qx -- "$1"; }
 say()  { printf '\n\e[1;36m  -> %s\e[0m\n' "$*"; }
 warn() { printf '\e[1;33m  [!] %s\e[0m\n' "$*"; }
 DRY=${BLUELIGHT_DRY:-0}
+GH_USER=${I_GH_USER:-pbalee}; GH_REPO=${I_GH_REPO:-arch-install}; GH_BRANCH=${I_GH_BRANCH:-main}
 run()  { if [[ $DRY == 1 ]]; then echo "DRY: $*"; else "$@"; fi; }
 I_USER=${SUDO_USER:-${USER:-root}}
 # shellcheck disable=SC1090
@@ -1220,9 +1222,58 @@ ui_checklist() {   # stdout: kijelölt azonosítók; a kilépési kód nem 0, ha
     def "$id"
     if is_installed "$id"; then rows+=("$id" "$LABEL" on); else rows+=("$id" "$LABEL" off); fi
   done
-  out=$(dialog --stdout --separate-output --title "Bluelight alkalmazások" \
-        --checklist "Szóköz = kijelölés (pipa: telepítve lesz, pipa nélkül: eltávolítjuk), Enter = alkalmaz" 0 0 0 "${rows[@]}") || return 1
+  while :; do
+    out=$(dialog --stdout --separate-output --title "Bluelight alkalmazások" --extra-button --extra-label "GRUB téma" \
+          --checklist "Szóköz = kijelölés (pipa: telepítve lesz, pipa nélkül: eltávolítjuk), Enter = alkalmaz" 0 0 0 "${rows[@]}")
+    case $? in
+      0) break ;;
+      3) grub_ui >&2 ;;   # a "GRUB téma" gomb: témaváltás, utána vissza a listához
+      *) return 1 ;;
+    esac
+  done
   tr '\n' ' ' <<<"$out"
+}
+
+# ---------- GRUB téma váltása ----------
+grub_current() {
+  local t; t=$(sed -n 's|^GRUB_THEME="\?\([^"]*\)"\?$|\1|p' /etc/default/grub 2>/dev/null | tail -1)
+  [[ -n $t ]] && basename "$(dirname "$t")" || echo none
+}
+grub_ui() {
+  local cur choice
+  cur=$(grub_current)
+  choice=$(dialog --stdout --title "GRUB téma" --radiolist "Melyik téma legyen a rendszerindító menün? (Enter = alkalmaz)" 0 0 0 \
+      blackice "Blackice (neon HUD, Arch-chan)"        "$([[ $cur == blackice ]] && echo on || echo off)" \
+      bunnyram "Bunnyram (szerverszobás háttér)"       "$([[ $cur == bunnyram ]] && echo on || echo off)" \
+      none     "Nincs téma (alap GRUB)"                "$([[ $cur == none ]] && echo on || echo off)") || return 0
+  [[ $choice == "$cur" ]] && return 0
+  clear
+  local runner=(); (( EUID == 0 )) || runner=(sudo)
+  "${runner[@]}" /usr/local/bin/bluelight-apps --grub-apply "$choice"
+  echo; read -rp "Enter a folytatáshoz..." _
+}
+# root: a téma letöltése a GitHub-repóból és a GRUB újraírása
+grub_apply() {
+  local name=$1 grub_dir=/boot/grub tmp ex
+  [[ -f /etc/default/grub ]] || { echo "Nincs /etc/default/grub." >&2; return 1; }
+  setv() { if grep -q "^#\?$1=" /etc/default/grub; then sed -i "s|^#\?$1=.*|$1=$2|" /etc/default/grub; else echo "$1=$2" >> /etc/default/grub; fi; }
+  if [[ $name == none ]]; then
+    sed -i 's|^GRUB_THEME=|#GRUB_THEME=|' /etc/default/grub
+  else
+    tmp=$(mktemp -d); ex="$tmp/${GH_REPO}-${GH_BRANCH}"
+    say "GRUB téma ($name) letöltése"
+    if ! { curl -fsSL -o "$tmp/r.tar.gz" "https://github.com/${GH_USER}/${GH_REPO}/archive/refs/heads/${GH_BRANCH}.tar.gz" && tar -xzf "$tmp/r.tar.gz" -C "$tmp"; } \
+       || [[ ! -f $ex/$name/theme.txt ]]; then
+      warn "A téma letöltése nem sikerült, a GRUB beállításához nem nyúltam."; rm -rf "$tmp"; return 1
+    fi
+    mkdir -p "$grub_dir/themes"; rm -rf "$grub_dir/themes/$name"; cp -r "$ex/$name" "$grub_dir/themes/$name"; rm -rf "$tmp"
+    setv GRUB_THEME "\"$grub_dir/themes/$name/theme.txt\""
+    setv GRUB_GFXMODE '"1920x1080,auto"'
+    setv GRUB_GFXPAYLOAD_LINUX keep
+    sed -i -E 's|^(GRUB_TERMINAL(_OUTPUT)?=.*console.*)|#\1|' /etc/default/grub
+  fi
+  say "GRUB beállítások újraírása"
+  grub-mkconfig -o "$grub_dir/grub.cfg" 2>&1 | tail -n 5 && echo "Kész: a változás a következő újraindításkor látszik."
 }
 
 main_ui() {
@@ -1252,6 +1303,10 @@ main_ui() {
 case ${1:-} in
   --list)
     for id in "${IDS[@]}"; do def "$id"; printf '%-14s %-10s %s\n' "$id" "$(is_installed "$id" && echo telepítve || echo -)" "$LABEL"; done ;;
+  --grub) grub_ui ;;
+  --grub-apply)
+    (( EUID == 0 )) || { echo "Root jog kell (pkexec/sudo)." >&2; exit 1; }
+    grub_apply "${2:-}" ;;
   --apply)
     shift; INSTALL=""; REMOVE=""
     while (( $# )); do
@@ -1275,6 +1330,16 @@ Terminal=true
 Icon=system-software-install
 Categories=System;Settings;PackageManager;
 BLDESK
+  cat > /mnt/usr/share/applications/bluelight-grub.desktop <<'BLDESK2'
+[Desktop Entry]
+Type=Application
+Name=GRUB téma váltása
+Comment=Rendszerindító menü téma: Blackice / Bunnyram / nincs
+Exec=bluelight-apps --grub
+Terminal=true
+Icon=preferences-desktop-theme
+Categories=System;Settings;
+BLDESK2
 
   cat > /mnt/root/chroot-setup.sh <<'CHROOT'
 #!/usr/bin/env bash
