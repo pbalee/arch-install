@@ -7,7 +7,7 @@
 #     bash <(curl -fsSL https://raw.githubusercontent.com/pbalee/arch-install/main/install.sh)
 # =============================================================================
 set -uo pipefail
-SCRIPT_VERSION="v3.44"
+SCRIPT_VERSION="v3.45"
 SCRIPT_DATE="2026-12-09"
 
 ############################ BEÁLLÍTÁSOK – szabadon átírhatod ###################
@@ -830,9 +830,13 @@ export GIT_HTTP_LOW_SPEED_LIMIT=1000 GIT_HTTP_LOW_SPEED_TIME=60
 
 # Ideiglenes építő felhasználó az AUR-hoz (home-ja nem a /home alatt van, a meglévő /home védelme miatt)
 builder_up() {
-  if id builder >/dev/null 2>&1; then BUILDER_PRE=1; return 0; fi
   BUILDER_PRE=0
-  useradd -m -d /var/tmp/builder -s /bin/bash builder
+  if id builder >/dev/null 2>&1; then
+    # Meglévő építő: ha a sudo-szabálya megvan, békén hagyjuk; ha csak maradványa (megmaradt felhasználó), újra felvesszük a szabályt
+    [[ -f /etc/sudoers.d/99-builder ]] && { BUILDER_PRE=1; return 0; }
+  else
+    useradd -m -d /var/tmp/builder -s /bin/bash builder
+  fi
   echo 'builder ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/99-builder
   chmod 440 /etc/sudoers.d/99-builder
   # Nincs -debug csomag és forrásmásolás a hibakereséshez (felesleges, és nagy csomagoknál percekig tart)
@@ -841,7 +845,10 @@ builder_up() {
 }
 builder_down() {
   [[ ${BUILDER_PRE:-0} == 1 ]] && return 0
-  userdel -r builder 2>/dev/null
+  # A gpg-agent/dirmngr (PGP-kulcs importálás után) a builder nevében fut tovább, és megakadályozná a userdel-t
+  runuser -u builder -- gpgconf --kill all >/dev/null 2>&1
+  pkill -u builder >/dev/null 2>&1; sleep 1; pkill -9 -u builder >/dev/null 2>&1
+  userdel -rf builder >/dev/null 2>&1 || true
   rm -f /etc/sudoers.d/99-builder
 }
 
