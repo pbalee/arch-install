@@ -91,3 +91,13 @@ sudo hp-setup -i
 ## GRUB téma utólag
 
 A `bluelight-apps` listájában a **GRUB téma** gomb (vagy `bluelight-apps --grub`, illetve a menüben a „GRUB téma váltása”) átváltja a rendszerindító menü témáját: Blackice / Bunnyram / nincs. A téma a repóból töltődik le, a GRUB konfigja újraíródik.
+
+## Licenc
+
+A saját kód (a szkriptek) MIT-licenc alatt áll, lásd a [LICENSE](LICENSE) fájlt.
+
+A repóban lévő, mástól származó anyagokra nem az MIT-licenc vonatkozik, hanem a saját szerzőjük feltételei:
+
+- **GRUB-témák betűtípusa:** a `blackice/` és `bunnyram/` mappa `.pf2` fájljai a [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) betűtípusból készültek, SIL Open Font License 1.1 alatt (lásd a mappákban az `OFL.txt` fájlt).
+- **Blackice háttérkép:** a képen szereplő Arch-chan illusztráció ravimo munkája (pixiv). Minden jog a szerzőé.
+- **Winamp-skinek:** a `Winamp Skins/` mappa skinjeit a saját szerzőik készítették, és ingyenesen terjesztették. Minden jog a szerzőiké.
