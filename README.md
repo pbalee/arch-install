@@ -71,7 +71,6 @@ Egyéb parancsok: `bluelight-apps` (alkalmazások utólagos telepítése/törlé
 | `blackice/` | GRUB téma |
 | `bunnyram/` | GRUB téma (szerverszobás háttér, a blackice alapján) |
 | `gmenu_install.sh` | A Blackice téma önálló telepítője már kész rendszerre |
-| `info.md` | Egy korábbi szkriptváltozat részletes leírása, több ponton elavult |
 | `Pictures/` | Avatar, háttérkép, menü-ikon |
 | `Winamp Skins/` | Audacious Winamp-skinek |
 | `xfce-backup.tar.gz` | XFCE profil, `gnome-backup.txt`: GNOME beállítások (dconf) |
