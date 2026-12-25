@@ -1,5 +1,8 @@
 # arch-install
 
+> **Ez a régi, egy fájlos változat (v3.50), már nem fejlesztem.** Az utódja, amit használni érdemes: **[pbalee/arch](https://github.com/pbalee/arch)**.
+> Ez a repó azért marad meg, mert az új telepítő innen tölti le a GRUB-témákat, a képeket, a skineket és az asztali profilokat. Ezeket a fájlokat ne töröld vagy nevezd át.
+
 Menüvezérelt, automatizált Arch Linux telepítő UEFI gépekre. Egyetlen szkript (`install.sh`), `dialog` alapú felülettel, magyar nyelven.
 
 ## Indítás
@@ -22,15 +25,17 @@ A szkript csak ISO-ról, UEFI módban és rootként fut. Telepített rendszeren 
 ## Mit tud
 
 - **Lemez:** teljes lemez új táblával, meglévő `/home` megtartása, vagy kézi partícióválasztás. Sorrend: EFI, root, home, swap. ext4, btrfs vagy xfs. A swap alapból a RAM fele.
-- **Rendszerindító:** GRUB + os-prober (más rendszerek felismerése), választható Blackice téma.
+- **Rendszerindító:** GRUB + os-prober (más rendszerek felismerése), választható Blackice vagy Bunnyram téma.
 - **Asztali környezet:** XFCE, GNOME, KDE Plasma, vagy semmi. KDE-hez három kinézet: modern sötét (alapértelmezett, GNOME-szerű elrendezés: felső sáv + alul lebegő dokk), Endless (Windows 11-szerű) vagy alap Plasma.
 - **Alap:** PipeWire, NetworkManager, Firefox, KeePassXC, qBittorrent, Audacious, VLC, Mousepad, minden fájlrendszer eszköze (gparted, ntfs, exfat, btrfs, xfs, f2fs, jfs...), `ufw` tűzfal (bejövő tiltva), zram swap.
 - **Videókártya:** NVIDIA (nvidia-open), AMD, Intel.
-- **Választható extrák** (alapból csak az irodai és a játékcsomag, a yay, a GLava, a Terep2 és a wxscreensaver van kijelölve): LibreOffice, Steam/Lutris/Wine, QEMU/KVM, VirtualBox, FreeCAD, SolidCraft, Godot + Android SDK, Ollama, RustDesk, Chrome, Brave, Flatpak, Samba, média- és videóeszközök, extra meghajtók (`/Games`, `/Download`).
+- **Választható extrák** (a legtöbb alapból ki van jelölve; alapból üres: QEMU/KVM, FreeCAD, SolidCraft, Godot + Android SDK, Ollama, Brave, és az XFCE kivételével az XScreenSaver és az XFCE profil): LibreOffice, Steam/Lutris/Wine, QEMU/KVM, VirtualBox, FreeCAD, SolidCraft, Godot + Android SDK, Ollama, RustDesk, Chrome, Brave, Flatpak, Samba, média- és videóeszközök, extra meghajtók (`/Games`, `/Download`).
 - **Utólagos telepítés:** a `bluelight-apps` paranccsal (és menüvel) az extrák később is felrakhatók vagy törölhetők pipálós listából.
 - **QEMU/KVM tesztgép:** a `bluelight-vm` parancs UEFI-s Arch tesztgépet hoz létre (8 GB RAM, 6 vCPU, 80 GB lemez, 3D gyorsítás, NAT internet).
 
 ## Artix Linux (OpenRC) változat
+
+> **Felfüggesztve, kipróbálatlan.** Ez a szkript még egyszer sem futott végig, éles gépen ne használd.
 
 Az `artix-install.sh` ugyanez a telepítő Artix Linux ISO-hoz, OpenRC init rendszerrel (GNOME nélkül, mert az erősen systemd-függő):
 
@@ -65,6 +70,8 @@ Egyéb parancsok: `bluelight-apps` (alkalmazások utólagos telepítése/törlé
 | `artix-install.sh` | A telepítő Artix Linux / OpenRC rendszerhez |
 | `blackice/` | GRUB téma |
 | `bunnyram/` | GRUB téma (szerverszobás háttér, a blackice alapján) |
+| `gmenu_install.sh` | A Blackice téma önálló telepítője már kész rendszerre |
+| `info.md` | Egy korábbi szkriptváltozat részletes leírása, több ponton elavult |
 | `Pictures/` | Avatar, háttérkép, menü-ikon |
 | `Winamp Skins/` | Audacious Winamp-skinek |
 | `xfce-backup.tar.gz` | XFCE profil, `gnome-backup.txt`: GNOME beállítások (dconf) |
